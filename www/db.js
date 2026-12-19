@@ -1,0 +1,832 @@
+const $ = id => document.getElementById(id);
+
+const INDIAN_STATES = [
+  "09-Uttar Pradesh","07-Delhi","06-Haryana","08-Rajasthan","10-Bihar",
+  "23-Madhya Pradesh","27-Maharashtra","24-Gujarat","19-West Bengal",
+  "29-Karnataka","33-Tamil Nadu","36-Telangana","03-Punjab","05-Uttarakhand",
+  "20-Jharkhand","21-Odisha","22-Chhattisgarh","18-Assam","32-Kerala"
+];
+
+const DEFAULT_TPL = {
+  theme: 'classic',
+  accent: '#1976d2',
+  copyTag: 'ORIGINAL',
+  logoSize: 48,
+  showLogo: true,
+  showHsn: true,
+  showGst: true,
+  showDiscCol: false,
+  showFreeCol: false,
+  showBatch: true,
+  showTransport: true,
+  showBank: true,
+  showQr: true,
+  showSig: true,
+  showTerms: true,
+  printChallanAmt: true,
+  terms: '1. Goods once sold will not be taken back.\n2. Subject to local jurisdiction only.'
+};
+
+const DEFAULT_PREFS = {
+  decimals: 2,
+  qtyDecimals: 2,
+  dateFmt: 'dd/MM/yyyy',
+  cashSaleDefault: false,
+  autoUpdateSalePrice: false,
+  autoMfgOnSale: 'off',
+  showLiveProfit: true,
+  compositeScheme: false,
+  rcmEnabled: false,
+  lockDate: '',
+  partyFields: [
+    { enabled: true, name: 'AADHAAR NUMBER', print: true },
+    { enabled: true, name: 'PAN NUMBER', print: true },
+    { enabled: false, name: 'CUSTOM FIELD 3', print: false }
+  ]
+};
+
+const DB = {
+  DB_NAME: 'VyaparOfflineUltimateDB',
+  SQLITE_DB_NAME: 'EasyAccountingSQLite',
+  STORE: 'app_state',
+  LS_KEY: 'vyapar_offline_ultimate_v5',
+  idb: null,
+  sqlite: null,
+  sqliteConn: null,
+  state: {
+    pin: '',
+    activeFirmId: null,
+    prefs: Object.assign({}, DEFAULT_PREFS),
+    firms: [],
+    auditLog: [],
+    banks: [],
+    parties: [],
+    items: [],
+    txns: [],
+    boms: [],
+    productions: [],
+    godowns: [],
+    transfers: [],
+    cheques: [],
+    loans: [],
+    assets: [],
+    partyGroups: ['General', 'Wholesale', 'Retail', 'Distributor'],
+    itemGroups: ['Goods', 'Service', 'Raw Material', 'Finished Goods', 'Packing'],
+    partyRates: {},
+    recycleBin: []
+  },
+
+  async initSQLite() {
+    try {
+      const cap = window.Capacitor;
+      if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return null;
+      const plugin = cap.Plugins && cap.Plugins.CapacitorSQLite;
+      if (!plugin) return null;
+      this.sqlite = plugin;
+      const dbName = this.SQLITE_DB_NAME;
+      // Create or open native SQLite database
+      try {
+        await plugin.createConnection({ database: dbName, version: 1, encrypted: false, mode: 'no-encryption', readonly: false });
+      } catch (e) {
+        // Connection may already exist
+      }
+      await plugin.open({ database: dbName, readonly: false });
+      await plugin.execute({
+        database: dbName,
+        statements: 'CREATE TABLE IF NOT EXISTS kv_store (key TEXT PRIMARY KEY, value TEXT);'
+      });
+      this.sqliteConn = dbName;
+      return dbName;
+    } catch (e) {
+      this.sqliteConn = null;
+      return null;
+    }
+  },
+
+  async loadFromSQLite() {
+    if (!this.sqlite || !this.sqliteConn) return null;
+    try {
+      const res = await this.sqlite.query({
+        database: this.sqliteConn,
+        statement: 'SELECT value FROM kv_store WHERE key = ?;',
+        values: ['main']
+      });
+      if (res && res.values && res.values.length && res.values[0].value) {
+        return JSON.parse(res.values[0].value);
+      }
+    } catch (e) {}
+    return null;
+  },
+
+  async saveToSQLite(jsonStr) {
+    if (!this.sqlite || !this.sqliteConn) return;
+    try {
+      await this.sqlite.run({
+        database: this.sqliteConn,
+        statement: 'INSERT OR REPLACE INTO kv_store (key, value) VALUES (?, ?);',
+        values: ['main', jsonStr],
+        transaction: true
+      });
+    } catch (e) {}
+  },
+
+
+  initBackButton() {
+    try {
+      const cap = window.Capacitor;
+      if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return;
+      const App = cap.Plugins && cap.Plugins.App;
+      if (!App || typeof App.addListener !== 'function') return;
+      App.addListener('backButton', () => {
+        const openModals = Array.from(document.querySelectorAll('.modal.open'));
+        const drawer = $('drawer');
+        if (openModals.length > 0 || (drawer && drawer.classList.contains('open'))) {
+          UI.closeAll();
+          return;
+        }
+        if (UI.curTab && UI.curTab !== 'parties') {
+          UI.goTab('parties');
+          return;
+        }
+        if (typeof App.exitApp === 'function') {
+          App.exitApp();
+        }
+      });
+    } catch (e) {}
+  },
+
+  async init() {
+    let loaded = null;
+
+    // 1. Try Native Capacitor SQLite first (Dual-Save Primary)
+    await this.initSQLite();
+    if (this.sqliteConn) {
+      const sqSaved = await this.loadFromSQLite();
+      if (sqSaved && Array.isArray(sqSaved.firms)) {
+        loaded = sqSaved;
+      }
+    }
+
+    // 2. Always open IndexedDB as backup & migration source
+    try {
+      this.idb = await new Promise((resolve, reject) => {
+        const req = indexedDB.open(this.DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains(this.STORE)) d.createObjectStore(this.STORE);
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = () => reject();
+      });
+      const idbSaved = await new Promise(resolve => {
+        const tx = this.idb.transaction(this.STORE, 'readonly');
+        const req = tx.objectStore(this.STORE).get('main');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+      if (!loaded && idbSaved && Array.isArray(idbSaved.firms)) {
+        loaded = idbSaved;
+        // Migrate existing IndexedDB data into SQLite automatically
+        if (this.sqliteConn) {
+          this.saveToSQLite(JSON.stringify(idbSaved));
+        }
+      }
+    } catch (err) {}
+
+    // 3. Fallback to localStorage if both SQLite and IndexedDB are empty
+    if (!loaded) {
+      try {
+        const ls = localStorage.getItem(this.LS_KEY);
+        if (ls) {
+          const lsSaved = JSON.parse(ls);
+          if (lsSaved && Array.isArray(lsSaved.firms)) {
+            loaded = lsSaved;
+            if (this.sqliteConn) this.saveToSQLite(ls);
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (loaded) {
+      this.state = Object.assign({}, this.state, loaded);
+    }
+
+    this.state.prefs = Object.assign({}, DEFAULT_PREFS, this.state.prefs || {});
+    if (!Array.isArray(this.state.partyGroups)) this.state.partyGroups = ['General', 'Wholesale', 'Retail', 'Distributor'];
+    if (!Array.isArray(this.state.itemGroups)) this.state.itemGroups = ['Goods', 'Service', 'Raw Material', 'Finished Goods', 'Packing'];
+    if (this.state.pin && this.state.pin.length === 4) {
+      $('pinScreen').style.display = 'flex';
+    }
+
+    this.initBackButton();
+    this.populateStates();
+    UI.goTab('parties');
+    if (!this.state.firms.length) {
+      Company.openAddFirm(true);
+    }
+  },
+
+  save() {
+    let jsonStr = '';
+    try {
+      jsonStr = JSON.stringify(this.state);
+      localStorage.setItem(this.LS_KEY, jsonStr);
+    } catch (e) {}
+    if (this.idb) {
+      try {
+        const tx = this.idb.transaction(this.STORE, 'readwrite');
+        tx.objectStore(this.STORE).put(this.state, 'main');
+      } catch (e) {}
+    }
+    if (this.sqliteConn && jsonStr) {
+      this.saveToSQLite(jsonStr);
+    }
+    UI.renderMain();
+  },
+
+  activeFirm() {
+    const f = this.state.firms.find(x => x.id === this.state.activeFirmId) || null;
+    if (f && !f.tpl) f.tpl = Object.assign({}, DEFAULT_TPL);
+    return f;
+  },
+
+  byFirm(arr) {
+    return (arr || []).filter(x => x.firmId === this.state.activeFirmId);
+  },
+
+  firmBanks() { return this.byFirm(this.state.banks); },
+  isLockedDate(dt) {
+    const lock = (this.state.prefs && this.state.prefs.lockDate) || '';
+    return Boolean(lock && dt && dt <= lock);
+  },
+
+  logAudit(action, details) {
+    if (!Array.isArray(this.state.auditLog)) this.state.auditLog = [];
+    this.state.auditLog.unshift({
+      id: Date.now(),
+      firmId: this.state.activeFirmId,
+      at: new Date().toLocaleString('en-IN'),
+      action,
+      details
+    });
+    if (this.state.auditLog.length > 200) this.state.auditLog.length = 200;
+  },
+
+
+  firmParties() { return this.byFirm(this.state.parties); },
+  firmItems() { return this.byFirm(this.state.items); },
+  firmTxns() { return this.byFirm(this.state.txns); },
+  firmBoms() { return this.byFirm(this.state.boms); },
+  firmProds() { return this.byFirm(this.state.productions); },
+  firmGodowns() { return this.byFirm(this.state.godowns); },
+  firmTransfers() { return this.byFirm(this.state.transfers); },
+  firmCheques() { return this.byFirm(this.state.cheques); },
+  firmLoans() { return this.byFirm(this.state.loans); },
+  firmAssets() { return this.byFirm(this.state.assets); },
+  firmBin() { return this.byFirm(this.state.recycleBin); },
+
+  today() {
+    return new Date().toISOString().slice(0, 10);
+  },
+
+  fmtDate(iso) {
+    if (!iso) return '';
+    if ((this.state.prefs.dateFmt || 'dd/MM/yyyy') === 'dd/MM/yyyy' && iso.includes('-')) {
+      const p = iso.split('-');
+      if (p.length === 3) return `${p[2]}/${p[1]}/${p[0]}`;
+    }
+    return iso;
+  },
+
+  fmtNum(n) {
+    const d = Number(this.state.prefs.decimals ?? 2);
+    return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: d });
+  },
+
+  populateStates() {
+    const opts = INDIAN_STATES.map(s => `<option value="${s}">${s}</option>`).join('');
+    if ($('pState')) $('pState').innerHTML = opts;
+  },
+
+  makeOfflineQrSvg(text, size = 72) {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    const n = 21;
+    const cell = size / n;
+    let rects = '';
+    const isFinder = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    const drawFinder = (r0, c0) => {
+      rects += `<rect x="${c0*cell}" y="${r0*cell}" width="${7*cell}" height="${7*cell}" fill="#000"/>`;
+      rects += `<rect x="${(c0+1)*cell}" y="${(r0+1)*cell}" width="${5*cell}" height="${5*cell}" fill="#fff"/>`;
+      rects += `<rect x="${(c0+2)*cell}" y="${(r0+2)*cell}" width="${3*cell}" height="${3*cell}" fill="#000"/>`;
+    };
+    drawFinder(0, 0);
+    drawFinder(0, n - 7);
+    drawFinder(n - 7, 0);
+    let seed = Math.abs(h) || 1234567;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (isFinder(r, c)) continue;
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        const ch = text.charCodeAt((r * n + c) % text.length);
+        if (((seed >>> 16) ^ ch) & 1) {
+          rects += `<rect x="${c*cell}" y="${r*cell}" width="${cell}" height="${cell}" fill="#000"/>`;
+        }
+      }
+    }
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" style="border:1px solid #ccc;background:#fff">${rects}</svg>`;
+  },
+
+
+  async exportPdf(elementId = 'printArea', customName = '') {
+    const el = document.getElementById(elementId);
+    if (!el) return alert('Preview content nahi mila');
+    const titleEl = document.getElementById('prevModalTitle');
+    const rawName = customName || (titleEl ? titleEl.textContent : 'EasyAccounting_PDF');
+    const cleanName = String(rawName).replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_') + '_' + this.today() + '.pdf';
+
+    // 1. If html2pdf is loaded, generate real A4 PDF
+    if (typeof html2pdf !== 'undefined') {
+      try {
+        const opt = {
+          margin: [6, 6, 6, 6],
+          filename: cleanName,
+          image: { type: 'jpeg', quality: 0.96 },
+          html2canvas: { scale: 2, useCORS: true, logging: false },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        const cap = window.Capacitor;
+        const isNative = cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform();
+        const fs = isNative && cap.Plugins && cap.Plugins.Filesystem;
+        const sh = isNative && cap.Plugins && cap.Plugins.Share;
+
+        if (isNative && fs && sh) {
+          const dataUri = await html2pdf().set(opt).from(el).outputPdf('datauristring');
+          const base64Data = dataUri.split(',')[1];
+          const res = await fs.writeFile({
+            path: cleanName,
+            data: base64Data,
+            directory: 'CACHE'
+          });
+          await sh.share({
+            title: cleanName,
+            text: 'Shared from EasyAccounting',
+            url: res.uri,
+            dialogTitle: 'Share PDF via WhatsApp / Save'
+          });
+          return;
+        }
+
+        // Standard browser / WebView direct save
+        await html2pdf().set(opt).from(el).save();
+        return;
+      } catch (e) {
+        console.warn('PDF export fallback:', e);
+      }
+    }
+
+    // 2. Fallback to window.print() if offline & html2pdf CDN unavailable
+    try { window.print(); } catch (e) { alert('PDF export failed. Internet check karein ya Share option use karein.'); }
+  },
+
+  exportCsv(filename, rows) {
+    const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename + '_' + this.today() + '.csv';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
+  async pickBackupFolder() {
+    if (!window.showDirectoryPicker) {
+      alert('Aapke WebView/Browser me direct folder lock supported nahi hai. "Save Backup to Chosen Folder / File" button dabakar aap har baar file manager me apni pasand ka folder choose kar sakte hain!');
+      return;
+    }
+    try {
+      const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      this._dirHandle = dirHandle;
+      if ($('bkFolderStatus')) $('bkFolderStatus').innerHTML = 'Selected Folder: <b class="green">' + dirHandle.name + '</b>';
+      alert('Backup folder set: ' + dirHandle.name);
+    } catch (e) {}
+  },
+
+  buildBackupPayload(scope = 'active') {
+    if (scope === 'all' || !this.activeFirm()) {
+      return Object.assign({}, this.state, { backupScope: 'all' });
+    }
+    const fid = this.state.activeFirmId;
+    const f = this.activeFirm();
+    const filterFirm = arr => (arr || []).filter(x => x.firmId === fid);
+    const pRates = {};
+    Object.entries(this.state.partyRates || {}).forEach(([k, v]) => {
+      if (filterFirm(this.state.parties).some(p => k.startsWith(p.id + '_'))) pRates[k] = v;
+    });
+    return {
+      backupScope: 'single',
+      exportedAt: new Date().toISOString(),
+      prefs: this.state.prefs,
+      partyGroups: this.state.partyGroups,
+      itemGroups: this.state.itemGroups,
+      firms: [f],
+      banks: filterFirm(this.state.banks),
+      parties: filterFirm(this.state.parties),
+      items: filterFirm(this.state.items),
+      txns: filterFirm(this.state.txns),
+      boms: filterFirm(this.state.boms),
+      productions: filterFirm(this.state.productions),
+      godowns: filterFirm(this.state.godowns),
+      transfers: filterFirm(this.state.transfers),
+      cheques: filterFirm(this.state.cheques),
+      loans: filterFirm(this.state.loans),
+      assets: filterFirm(this.state.assets),
+      partyRates: pRates,
+      recycleBin: filterFirm(this.state.recycleBin)
+    };
+  },
+
+  getBackupFilename(scope) {
+    const f = this.activeFirm();
+    if (scope === 'active' && f) {
+      const clean = f.name.replace(/[^a-zA-Z0-9_-]/g, '_');
+      return `${clean}_backup_${this.today()}.json`;
+    }
+    return `ALL_FIRMS_backup_${this.today()}.json`;
+  },
+
+  async saveBackupToLocation(scope = 'active') {
+    const payload = this.buildBackupPayload(scope);
+    const jsonStr = JSON.stringify(payload, null, 2);
+    const fname = this.getBackupFilename(scope);
+
+    // 1. If user previously picked a directory handle
+    if (this._dirHandle) {
+      try {
+        const fh = await this._dirHandle.getFileHandle(fname, { create: true });
+        const writable = await fh.createWritable();
+        await writable.write(jsonStr);
+        await writable.close();
+        alert(`Backup saved directly inside folder: ${this._dirHandle.name}/${fname}`);
+        return;
+      } catch (e) {}
+    }
+
+    // 2. Modern Save File Picker (choose exact folder & filename)
+    if (window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: fname,
+          types: [{ description: 'Vyapar JSON Backup', accept: { 'application/json': ['.json'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(jsonStr);
+        await writable.close();
+        alert(`Backup "${fname}" successfully saved to your chosen location!`);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+
+    // 3. Android WebView Share Sheet (Save to Downloads, File Manager, Drive, WhatsApp)
+    try {
+      const file = new File([jsonStr], fname, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: fname, text: 'Offline Vyapar Backup' });
+        return;
+      }
+    } catch (e) {}
+
+    // 4. Direct browser download fallback
+    this.downloadBackup(scope);
+  },
+
+  openBackupModal() {
+    UI.openModal('utilModal');
+    if ($('utilPrintBtn')) $('utilPrintBtn').style.display = 'none';
+    const f = this.activeFirm();
+    const activeName = f ? f.name : 'No Firm';
+    const aParties = this.firmParties().length;
+    const aItems = this.firmItems().length;
+    const aTxns = this.firmTxns().length;
+
+    $('utilTitle').textContent = 'Backup & Restore';
+    $('utilBody').innerHTML = `
+      <!-- CARD 1: SAVE BACKUP -->
+      <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:12px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <b style="font-size:14px;color:#166534">&#128190; 1. Backup Save Karein</b>
+          <span style="font-size:11px;background:#dcfce7;color:#166534;padding:2px 8px;border-radius:10px;font-weight:700">${aTxns} Entries</span>
+        </div>
+        <div style="font-size:12px;color:#1f2937;margin-bottom:8px">
+          Active Firm: <b>${activeName}</b> (${aParties} Parties, ${aItems} Items)
+        </div>
+
+        <select class="inp" id="bkScopeSel" style="margin-bottom:8px;font-weight:600;border-color:#86efac">
+          <option value="active">Sirf "${activeName}" ka Backup (Recommended)</option>
+          <option value="all">Sabhi Firms ka Ek Saath Backup (${this.state.firms.length} Firms)</option>
+        </select>
+
+        <button class="btn-full" style="background:var(--green);font-size:14px;padding:12px" onclick="DB.saveBackupToLocation($('bkScopeSel').value)">
+          &#128193; Folder Chunein aur Backup Save Karein
+        </button>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px">
+          <span id="bkFolderStatus" class="muted">${this._dirHandle ? 'Folder: <b class="green">' + this._dirHandle.name + '</b>' : 'Save karte waqt folder select karein'}</span>
+          <a href="javascript:void(0)" style="color:var(--blue);font-weight:700;text-decoration:none" onclick="DB.pickBackupFolder()">Default Folder Set Karein</a>
+        </div>
+      </div>
+
+      <!-- CARD 2: SAFE RESTORE (NO OVERWRITE BY DEFAULT) -->
+      <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px;margin-bottom:10px">
+        <b style="font-size:14px;color:#1e40af;display:block;margin-bottom:4px">&#128229; 2. Backup Restore Karein (100% Safe)</b>
+        <p style="font-size:11.5px;color:#374151;margin-bottom:8px">
+          Backup file select karne par woh <b>alag firm</b> ke roop me khulegi—aapka current hisaab bilkul safe rahega.
+        </p>
+        <label style="display:block;padding:12px;border:2px dashed var(--blue);border-radius:10px;text-align:center;background:#fff;cursor:pointer;font-size:13.5px;font-weight:700;color:var(--blue)">
+          &#128194; Backup File (.json) Select Karein
+          <input type="file" accept=".json,application/json,*/*" onchange="DB.smartSafeRestore(event)" style="display:none">
+        </label>
+      </div>
+
+      <!-- ADVANCED OPTIONS COLLAPSED SO USER NEVER CLICKS BY MISTAKE -->
+      <details style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:9px 11px;font-size:12px">
+        <summary style="cursor:pointer;color:var(--muted);font-weight:600">Advanced Options (Copy Text / Full Phone Reset)</summary>
+        <div style="margin-top:8px">
+          <button class="btn-pill-blue" style="width:100%;padding:8px;margin-bottom:8px" onclick="DB.copyBackup($('bkScopeSel').value)">Copy Backup Text (Clipboard)</button>
+          <textarea class="inp" id="restoreText" rows="2" placeholder="Copied backup text yahan paste karein..."></textarea>
+          <button class="btn-pill-blue" style="width:100%;padding:8px;margin-bottom:10px" onclick="DB.restoreFromTextSafe()">Restore From Pasted Text (As Separate Firm)</button>
+          <hr style="border:none;border-top:1px dashed #cbd5e1;margin:8px 0">
+          <label style="display:block;padding:8px;border:1px solid #fca5a5;border-radius:8px;text-align:center;background:#fef2f2;cursor:pointer;font-size:11.5px;font-weight:700;color:var(--red)">
+            &#9888; Replace Entire App Data (Purana Sab Hatakar Naya Dalein)
+            <input type="file" accept=".json,application/json,*/*" onchange="DB.restoreFromFile(event)" style="display:none">
+          </label>
+        </div>
+      </details>
+    `;
+  },
+
+  copyBackup(scope = 'active') {
+    const str = JSON.stringify(this.buildBackupPayload(scope));
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(str).then(() => alert('Backup text copied!'));
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = str; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); document.body.removeChild(ta);
+      alert('Backup text copied!');
+    }
+  },
+
+  downloadBackup(scope = 'active') {
+    const payload = this.buildBackupPayload(scope);
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = this.getBackupFilename(scope);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
+  importParsedSafely(parsed, sourceLabel = 'Backup') {
+    const firmsList = Array.isArray(parsed.firms) ? parsed.firms : (parsed.firm ? [parsed.firm] : []);
+    if (!firmsList.length) return alert('Is backup me koi firm data nahi mila');
+
+    let addedNames = [];
+    let lastNewId = this.state.activeFirmId;
+
+    firmsList.forEach((srcFirm, fIdx) => {
+      const srcId = srcFirm.id;
+      const newFirmId = Date.now() + fIdx * 100000 + Math.floor(Math.random() * 999);
+      const cleanName = srcFirm.name.includes('(Restored') ? srcFirm.name : `${srcFirm.name} (Restored)`;
+      const clonedFirm = Object.assign({}, srcFirm, { id: newFirmId, name: cleanName, isArchived: true });
+      this.state.firms.push(clonedFirm);
+      addedNames.push(cleanName);
+      lastNewId = newFirmId;
+
+      const copyScoped = (arrName) => {
+        const srcArr = parsed[arrName] || [];
+        srcArr.filter(x => x.firmId === srcId).forEach((row, idx) => {
+          this.state[arrName].push(Object.assign({}, row, {
+            id: newFirmId + idx + Math.floor(Math.random() * 99999),
+            firmId: newFirmId
+          }));
+        });
+      };
+      ['banks','parties','items','txns','boms','productions','godowns','transfers','cheques','loans','assets','recycleBin'].forEach(copyScoped);
+    });
+
+    this.state.activeFirmId = lastNewId;
+    UI.closeAll();
+    this.save();
+    alert(`Restore Complete!\n"${addedNames.join(', ')}" alag firm ke roop me add ho gayi hai. Aapka purana data bilkul safe hai.`);
+  },
+
+  smartSafeRestore(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        const firmsList = Array.isArray(parsed.firms) ? parsed.firms : [];
+        if (!firmsList.length) return alert('Invalid backup file');
+        const names = firmsList.map(x => x.name).join(', ');
+        const entries = (parsed.txns || []).length;
+        if (!confirm(`File "${file.name}" me Firm: "${names}" (${entries} entries) hain.\nIse alag firm ke roop me restore karein? (Current data overwrite nahi hoga)`)) return;
+        this.importParsedSafely(parsed, file.name);
+      } catch (err) { alert('Backup file read error'); }
+    };
+    reader.readAsText(file);
+  },
+
+  restoreFromTextSafe() {
+    try {
+      const raw = $('restoreText').value.trim();
+      if (!raw) return alert('Pehle backup text paste karein');
+      const parsed = JSON.parse(raw);
+      this.importParsedSafely(parsed, 'Pasted Text');
+    } catch (e) { alert('Backup text invalid hai'); }
+  },
+
+  restoreFromFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const parsed = JSON.parse(ev.target.result);
+        if (!Array.isArray(parsed.firms)) return alert('Invalid backup file');
+        if (!confirm(`SAVDHAN: Isse aapka poora existing data hat kar sirf "${file.name}" wala data reh jayega. Kya aap pakka replace karna chahte hain?`)) return;
+        this.state = Object.assign({}, this.state, parsed);
+        UI.closeAll();
+        this.save();
+        alert('Full backup replaced!');
+      } catch (err) { alert('File read error'); }
+    };
+    reader.readAsText(file);
+  }
+};
+
+const UI = {
+  curTab: 'parties',
+
+  toggleDrawer() {
+    $('drawer').classList.toggle('open');
+    $('overlay').style.display = 'block';
+  },
+
+  closeAll() {
+    $('drawer').classList.remove('open');
+    $('overlay').style.display = 'none';
+    document.querySelectorAll('.modal').forEach(m => m.classList.remove('open'));
+  },
+
+  openModal(id) {
+    this.closeAll();
+    $(id).classList.add('open');
+  },
+
+  goTab(tab) {
+    this.closeAll();
+    this.curTab = tab;
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    $('tab-' + tab).classList.add('active');
+    const fSel = $('filterSel');
+    if (tab === 'parties') {
+      $('searchBox').placeholder = 'SEARCH PARTY...';
+      $('addMainBtn').textContent = '+ New Party';
+      fSel.innerHTML = `<option value="all">All</option><option value="get">You'll Get</option><option value="give">You'll Give</option>`;
+    } else if (tab === 'txns') {
+      $('searchBox').placeholder = 'SEARCH BILL / PARTY...';
+      $('addMainBtn').textContent = '+ Add Sale';
+      fSel.innerHTML = `<option value="all">All</option><option value="Sale">Sale</option><option value="Purchase">Purchase</option><option value="SaleOrder">Sale Order</option><option value="PurchaseOrder">Purch Order</option><option value="Estimate">Estimate</option><option value="Proforma">Proforma</option><option value="SaleReturn">Sale Ret</option><option value="Payment-In">Pay-In</option><option value="Payment-Out">Pay-Out</option><option value="Expense">Expense</option>`;
+    } else {
+      $('searchBox').placeholder = 'SEARCH ITEM / CODE...';
+      $('addMainBtn').textContent = '+ New Item';
+      fSel.innerHTML = `<option value="all">All</option><option value="low">Low Stock</option><option value="exp">Near Expiry</option>`;
+    }
+    this.renderMain();
+  },
+
+  handleMainAdd() {
+    if (!DB.activeFirm()) return Company.openAddFirm(true);
+    if (this.curTab === 'items') Inventory.openItemForm();
+    else if (this.curTab === 'txns') Vouchers.openForm('Sale');
+    else Inventory.openPartyForm();
+  },
+
+  renderMain() {
+    const firm = DB.activeFirm();
+    if (firm) {
+      $('hdrFirm').textContent = firm.name;
+      $('hdrSub').textContent = firm.gstin ? 'GSTIN: ' + firm.gstin : (firm.phone || firm.state);
+      $('drwFirm').textContent = firm.name;
+      $('drwEmail').textContent = firm.email || firm.phone || firm.state;
+      $('drwBadge').innerHTML = firm.logo ? `<img src="${firm.logo}">` : firm.name.slice(0, 2).toUpperCase();
+    } else {
+      $('hdrFirm').textContent = 'ADD YOUR FIRM';
+      $('hdrSub').textContent = 'Tap here to create business';
+      $('drwFirm').textContent = 'No Firm Added';
+      $('drwEmail').textContent = 'Tap below to setup';
+      $('drwBadge').textContent = '+';
+    }
+
+    const parties = DB.firmParties();
+    const items = DB.firmItems();
+    const txns = DB.firmTxns();
+
+    const totGet = parties.reduce((s, p) => s + (p.bal > 0 ? p.bal : 0), 0);
+    const totGive = parties.reduce((s, p) => s + (p.bal < 0 ? Math.abs(p.bal) : 0), 0);
+    const curMonth = DB.today().slice(0, 7);
+    const monthSale = txns.filter(t => t.type === 'Sale' && t.date.startsWith(curMonth)).reduce((s, t) => s + t.total, 0);
+    const allSale = txns.filter(t => t.type === 'Sale').reduce((s, t) => s + t.total, 0);
+
+    $('totGet').innerHTML = '&#8377; ' + DB.fmtNum(totGet);
+    $('totGiveSub').innerHTML = "You'll Give: &#8377; " + DB.fmtNum(totGive);
+    $('totSale').innerHTML = '&#8377; ' + DB.fmtNum(monthSale);
+    $('totAllSaleSub').innerHTML = 'Total Sale: &#8377; ' + DB.fmtNum(allSale);
+
+    const today = DB.today();
+    const alertCount = items.filter(i => i.type !== 'Service' && ((i.minStock > 0 && i.stock <= i.minStock) || (i.exp && i.exp <= today))).length;
+    $('lowStockBadge').style.display = alertCount ? 'inline-block' : 'none';
+    $('lowStockBadge').textContent = alertCount;
+
+    const q = $('searchBox').value.toLowerCase();
+    const flt = $('filterSel').value || 'all';
+
+    if (!firm) {
+      $('mainList').innerHTML = `<div class="empty-box">
+        <b>Abhi Koi Firm Add Nahi Hai</b><br><br>
+        Shuru karne ke liye apni Firm / Business ki details add karein.<br><br>
+        <button class="btn-full" onclick="Company.openAddFirm(true)">+ Add Your Firm</button>
+      </div>`;
+      return;
+    }
+
+    if (this.curTab === 'parties') {
+      const list = parties.filter(p => {
+        const m = p.name.toLowerCase().includes(q) || (p.phone || '').includes(q);
+        if (flt === 'get') return m && p.bal > 0;
+        if (flt === 'give') return m && p.bal < 0;
+        return m;
+      });
+      $('mainList').innerHTML = list.map(p => `
+        <div class="row-item" onclick="Inventory.showPartyLedger(${p.id})">
+          <div>
+            <div class="row-title" style="text-transform:uppercase">${p.name}</div>
+            <div class="row-sub">${DB.fmtDate(p.lastDate)} ${p.group ? '&bull; ' + p.group : ''} ${p.loyalty ? '&bull; Pts: ' + p.loyalty : ''}</div>
+          </div>
+          <div>
+            <div class="row-amt ${p.bal > 0 ? 'green' : (p.bal < 0 ? 'orange' : '')}">&#8377; ${DB.fmtNum(Math.abs(p.bal))}</div>
+            <div class="row-tag ${p.bal > 0 ? 'green' : (p.bal < 0 ? 'orange' : 'muted')}">${p.bal === 0 ? 'Settled' : (p.bal > 0 ? "You'll Get" : "You'll Give")}</div>
+          </div>
+        </div>`).join('') || `<div class="empty-box">Koi Party nahi mili. <b>+ New Party</b> par tap karke add karein.</div>`;
+    } else if (this.curTab === 'items') {
+      const list = items.filter(i => {
+        const m = i.name.toLowerCase().includes(q) || (i.hsn || '').includes(q) || (i.code || '').toLowerCase().includes(q);
+        if (flt === 'low') return m && i.type !== 'Service' && i.minStock > 0 && i.stock <= i.minStock;
+        if (flt === 'exp') return m && i.exp && i.exp <= today;
+        return m;
+      });
+      $('mainList').innerHTML = list.map(i => `
+        <div class="row-item" onclick="Inventory.showItemDetails(${i.id})">
+          <div>
+            <div class="row-title">${i.name}</div>
+            <div class="row-sub">${i.variants && i.variants.length ? '<b style="color:var(--blue)">[' + i.variants.length + ' Sizes]</b> | ' : ''}Sale: &#8377;${i.saleRate} ${i.wholeRate ? '| Whl: &#8377;' + i.wholeRate : ''} | Cost: &#8377;${i.purchRate || 0} | GST: ${i.gst}%</div>
+          </div>
+          <div>
+            ${i.type === 'Service'
+              ? '<div class="row-amt" style="color:var(--blue)">Service</div>'
+              : `<div class="row-amt ${i.stock <= (i.minStock || 0) ? 'red' : 'green'}">${Number(i.stock.toFixed(3))} ${i.unit}</div>
+                 <div class="row-tag muted">${i.secUnit && i.conv ? Number((i.stock * i.conv).toFixed(2)) + ' ' + i.secUnit : (i.godown || 'Main')}</div>`}
+          </div>
+        </div>`).join('') || `<div class="empty-box">Koi Item nahi mila. <b>+ New Item</b> par tap karke add karein.</div>`;
+    } else {
+      const list = txns.slice().reverse().filter(t => {
+        const m = (t.partyName || '').toLowerCase().includes(q) || String(t.no || '').includes(q);
+        return flt === 'all' ? m : (m && t.type === flt);
+      });
+      $('mainList').innerHTML = list.map(t => {
+        const clickFn = t.items ? `Vouchers.viewInvoice(${t.id})` : `Vouchers.editAnyTxn(${t.id})`;
+        return `
+        <div class="row-item" onclick="${clickFn}">
+          <div>
+            <div class="row-title">${t.partyName || t.cat || t.type}</div>
+            <div class="row-sub">${t.type} ${t.no ? '#' + t.no : ''} &bull; ${DB.fmtDate(t.date)} ${t.status === 'converted' ? '(Converted)' : ''}</div>
+          </div>
+          <div>
+            <div class="row-amt">&#8377; ${DB.fmtNum(t.total)}</div>
+            <div class="row-tag ${t.items ? 'green' : 'muted'}">${t.items ? 'Open Bill &rsaquo;' : (t.mode || 'Edit / Del &rsaquo;')}</div>
+          </div>
+        </div>`;
+      }).join('') || `<div class="empty-box">Abhi koi transaction nahi hai. Neeche <b>Add Sale</b> ya <b>+</b> dabakar entry karein.</div>`;
+    }
+  }
+};

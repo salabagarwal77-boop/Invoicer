@@ -1,0 +1,211 @@
+:root{
+  --blue:#1976d2;--red:#e53935;--green:#1b9e5a;
+  --orange:#e65100;--amber:#d97706;--bg:#f3f5f8;--card:#ffffff;
+  --text:#1f2937;--muted:#6b7280;--border:#e5e7eb;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);padding-bottom:86px;overflow-x:hidden}
+.pin-screen{position:fixed;inset:0;background:var(--blue);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px}
+.pin-card{background:#fff;border-radius:16px;padding:24px;width:100%;max-width:320px;text-align:center;box-shadow:0 10px 25px rgba(0,0,0,.2)}
+.pin-ico{font-size:34px;margin-bottom:8px}
+.pin-inp{text-align:center;font-size:22px;letter-spacing:8px;font-weight:800}
+
+.hdr{background:#fff;padding:11px 14px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;border-bottom:1px solid var(--border)}
+.hdr-left{display:flex;align-items:center;gap:12px}
+.menu-btn{font-size:22px;background:none;border:none;cursor:pointer;color:var(--text);padding:2px 4px}
+.firm-title{font-size:16px;font-weight:800;letter-spacing:.3px;text-transform:uppercase}
+.firm-sub{font-size:11px;color:var(--muted)}
+.hdr-icons{display:flex;gap:8px;align-items:center}
+.icon-btn{background:none;border:none;font-size:18px;cursor:pointer;color:var(--text);padding:2px 4px}
+.badge-wrap{position:relative}
+.badge-dot{position:absolute;top:-2px;right:-2px;background:var(--red);color:#fff;font-size:9px;font-weight:700;padding:1px 4px;border-radius:10px}
+
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px}
+.card{background:var(--card);border-radius:12px;padding:12px;box-shadow:0 2px 6px rgba(0,0,0,.05);cursor:pointer;border:1px solid #eef0f3}
+.card-lbl{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px;font-weight:600}
+.card-val{font-size:18px;font-weight:800;margin-top:5px}
+.card-foot{font-size:11px;margin-top:4px;font-weight:600}
+.green{color:var(--green)}.red{color:var(--red)}.orange{color:var(--orange)}.amber{color:var(--amber)}.muted{color:var(--muted)}
+
+.tabs{display:flex;gap:8px;padding:0 12px 10px}
+.tab{flex:1;padding:8px 6px;border-radius:20px;border:1px solid var(--border);background:#fff;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.tab.active{border-color:var(--red);color:var(--red);background:#fff5f5}
+
+.search-row{display:flex;align-items:center;gap:6px;padding:8px 12px;background:#fff;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.search-ico{font-size:14px;color:var(--blue)}
+.search-box{flex:1;min-width:75px;border:none;outline:none;font-size:13px;padding:6px 2px;background:transparent}
+.filter-sel{border:1px solid var(--border);border-radius:14px;padding:5px 8px;font-size:11px;background:#f9fafb;color:var(--text);max-width:115px}
+.btn-pill-blue{background:#e8f2fe;color:var(--blue);border:none;border-radius:18px;padding:7px 11px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+
+.list-wrap{padding:8px 12px}
+.row-item{background:#fff;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 3px rgba(0,0,0,.04);cursor:pointer;border:1px solid #f1f3f5}
+.row-title{font-size:14px;font-weight:700}
+.row-sub{font-size:11px;color:var(--muted);margin-top:3px}
+.row-amt{font-size:15px;font-weight:700;text-align:right}
+.row-tag{font-size:11px;text-align:right;margin-top:2px;font-weight:600}
+.empty-box{text-align:center;padding:34px 16px;color:var(--muted);background:#fff;border-radius:12px;margin-top:8px}
+
+.bottom-bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 -2px 10px rgba(0,0,0,.08);z-index:25}
+.btn-pay{flex:1;background:var(--blue);color:#fff;border:none;border-radius:24px;padding:12px;font-size:14px;font-weight:700;cursor:pointer}
+.btn-plus{width:46px;height:46px;border-radius:50%;border:2px solid var(--blue);background:#fff;color:var(--blue);font-size:26px;font-weight:700;cursor:pointer;line-height:1}
+.btn-sale{flex:1;background:var(--red);color:#fff;border:none;border-radius:24px;padding:12px;font-size:14px;font-weight:700;cursor:pointer}
+
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.48);z-index:40}
+.drawer{position:fixed;top:0;bottom:0;left:-305px;width:292px;background:#fff;z-index:50;transition:.24s ease;overflow-y:auto;display:flex;flex-direction:column}
+.drawer.open{left:0}
+.drw-head{background:var(--blue);color:#fff;padding:18px 16px}
+.drw-top-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.drw-logo{width:48px;height:48px;border-radius:50%;background:#fff;color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;overflow:hidden}
+.drw-logo img{width:100%;height:100%;object-fit:cover}
+.drw-pill{background:rgba(255,255,255,.2);padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;cursor:pointer}
+.drw-firm-name{font-weight:800;font-size:16px;text-transform:uppercase}
+.drw-firm-sub{font-size:12px;opacity:.9;margin-top:2px}
+.drw-switch-link{font-size:12px;margin-top:10px;font-weight:600;cursor:pointer;display:inline-block}
+.drw-sec-lbl{font-size:10px;font-weight:700;color:var(--muted);padding:10px 16px 4px;background:#f8fafc;letter-spacing:.5px}
+.drw-item{padding:11px 16px;border-bottom:1px solid #f1f5f9;font-size:13px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.drw-item:active{background:#f1f5f9}
+.drw-plus{color:var(--blue);font-weight:800;font-size:14px}
+.drw-mini-btn{background:#e8f2fe;color:var(--blue);border:none;border-radius:10px;padding:3px 8px;font-size:11px;font-weight:700}
+
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.52);z-index:60;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.modal-box{background:#fff;width:100%;max-width:600px;max-height:93vh;border-radius:16px 16px 0 0;padding:16px;overflow-y:auto}
+.modal-hdr{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:12px}
+.inp{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;margin-bottom:9px;background:#fff;color:var(--text)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn-full{width:100%;padding:11px;border:none;border-radius:8px;background:var(--blue);color:#fff;font-weight:700;font-size:14px;cursor:pointer;margin-top:4px}
+.btn-outline{width:100%;padding:10px;border:1px solid var(--blue);border-radius:8px;background:#fff;color:var(--blue);font-weight:700;font-size:13px;cursor:pointer;margin-top:6px}
+
+.q-sec{font-size:11px;font-weight:700;color:var(--muted);margin:8px 0 6px}
+.q-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.q-btn{background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px 6px;font-size:11.5px;font-weight:600;color:var(--text);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.q-btn span{font-size:18px}
+
+/* VYAPAR BILLED ITEMS CARDS */
+.billed-bar{background:#93c5fd;color:#1e3a8a;padding:7px 10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;margin-bottom:8px}
+.billed-cards-wrap{margin-bottom:8px}
+.b-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;margin-bottom:7px}
+.b-card-top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.b-badge{background:#fff;border:1px solid #cbd5e1;padding:1px 6px;border-radius:5px;font-size:11px;margin-right:5px}
+.b-card-row{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:4px}
+.sub-strip{display:flex;justify-content:space-between;background:#f1f5f9;padding:8px 10px;border-radius:8px;font-size:11.5px;margin-bottom:9px}
+.tot-card-box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:9px}
+.tot-row{display:flex;justify-content:space-between;align-items:center;font-size:13.5px}
+
+.extra-box{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:9px;font-size:12px}
+.extra-box summary{font-weight:600;color:var(--blue);cursor:pointer}
+.lines-box{background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:6px 8px;margin-bottom:8px;min-height:36px;font-size:12px}
+
+.sig-pad{border:1px dashed #9ca3af;border-radius:8px;background:#fafafa;touch-action:none;width:100%;height:95px;display:block;margin-bottom:6px}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+.tbl-rep{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}
+.tbl-rep th,.tbl-rep td{border:1px solid var(--border);padding:6px 5px;text-align:left}
+.tbl-rep th{background:#f3f4f6;font-weight:700}
+
+/* PROFESSIONAL A4 AUTO-FIT INVOICE & RATE CARD */
+.a4-sheet{
+  width:100%;background:#fff;color:#000;
+  border:1.5px solid var(--inv-accent,#222);
+  padding:12px;font-size:var(--inv-fs,11.5px);line-height:1.38;
+  display:flex;flex-direction:column;justify-content:space-between;
+}
+.a4-sheet.a5-mode{max-width:450px;margin:0 auto;font-size:10px;padding:8px}
+.inv-modern-banner{background:var(--inv-accent,#1976d2);color:#fff;padding:10px;border-radius:4px 4px 0 0;display:flex;justify-content:space-between;align-items:center}
+.inv-tbl{width:100%;border-collapse:collapse;margin-top:6px}
+.inv-tbl th,.inv-tbl td{border:1px solid #333;padding:var(--inv-pad,5px) 6px;text-align:left;vertical-align:top}
+.inv-tbl th{background:#f3f4f6;font-weight:700}
+.a4-sheet.modern-mode .inv-tbl th{background:var(--inv-accent,#1976d2);color:#fff;border-color:var(--inv-accent,#1976d2)}
+.a4-sheet.modern-mode .inv-tbl td{border-color:#d1d5db}
+.num{text-align:right!important}
+.thermal-paper{max-width:300px;margin:0 auto;font-family:monospace;font-size:11px;border:1px dashed #333;padding:10px;background:#fff;color:#000}
+.thermal-paper.t58{max-width:215px;font-size:10px;padding:6px}
+
+@page{size:A4 portrait;margin:8mm}
+/* TALLY CLASSIC INVOICE STYLES */
+.tally-box{border:1.5px solid #000;font-size:11px;color:#000;background:#fff;line-height:1.32}
+.tally-grid{width:100%;border-collapse:collapse}
+.tally-grid td,.tally-grid th{border:1px solid #000;padding:4px 6px;vertical-align:top}
+.tally-items{width:100%;border-collapse:collapse;border-top:1px solid #000;border-bottom:1px solid #000}
+.tally-items th{border-left:1px solid #000;border-right:1px solid #000;border-bottom:1px solid #000;padding:4px 5px;background:#f9fafb;font-weight:700}
+.tally-items td{border-left:1px solid #000;border-right:1px solid #000;padding:var(--tally-td-pad,3px 5px);vertical-align:top}
+.tally-items tr.tot-row{display:table-row !important}
+.tally-items tr.tot-row td{border-top:1px solid #000;border-bottom:1px solid #000;font-weight:700;padding:4px 5px;vertical-align:middle}
+
+@media print{
+  body *{visibility:hidden}
+  body.printing-report #utilModal,body.printing-report #utilModal *{visibility:visible}
+  body.printing-report #utilModal{position:fixed;left:0;top:0;width:100%;height:auto;background:#fff;display:block}
+  body.printing-report #utilModal .modal-box{max-height:none;overflow:visible;box-shadow:none;width:100%;max-width:100%}
+  body.printing-report #utilPrintBtn,body.printing-report .icon-btn{display:none!important}
+  body:not(.printing-report) #printArea,body:not(.printing-report) #printArea *{visibility:visible}
+  body:not(.printing-report) #printArea{position:static!important;left:0;top:0;width:100%;height:auto!important;overflow:visible!important}
+  body.printing-ratecard #printArea{position:static!important;height:auto!important;overflow:visible!important}
+  .a4-sheet,.tally-box{min-height:276mm;height:276mm;page-break-inside:avoid}
+  .ratecard-sheet{min-height:auto!important;height:auto!important;page-break-inside:auto!important;overflow:visible!important;border:none!important;padding:0!important}
+  .rc-tbl{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px}
+  .rc-tbl th{background:#0f172a;color:#fff;padding:6px 8px;text-align:left;font-weight:700;font-size:11px;border:1px solid #0f172a}
+  .rc-tbl td{padding:5px 8px;border:1px solid #cbd5e1;vertical-align:middle}
+  .rc-tbl tr.rc-item-hdr td{background:#f1f5f9;color:#0f172a;font-weight:800;font-size:11.5px;border-top:2px solid #94a3b8;padding:6px 8px;page-break-after:avoid}
+  .rc-tbl tr{page-break-inside:avoid}
+  .a4-sheet.a5-mode{min-height:190mm;height:auto}
+}
+
+
+/* === v24 Native Vyapar-Style UI Polish === */
+:root {
+  --card-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --tap-bg: #f1f5f9;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+  background: #f3f6fa;
+}
+.row-item {
+  margin: 6px 8px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: var(--card-shadow);
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+.row-item:active {
+  transform: scale(0.99);
+  background: var(--tap-bg);
+}
+.row-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.row-amt {
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.btn-full {
+  border-radius: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  box-shadow: 0 2px 6px rgba(25, 118, 210, 0.22);
+}
+.btn-pill-blue {
+  border-radius: 20px;
+  font-weight: 700;
+}
+.tab.active {
+  font-weight: 800;
+}
+@media print {
+  body { background: #fff !important; }
+}
+
+
+/* === v25 Production: Safe Area Insets (Notch / Status Bar) === */
+header, .top-bar, .app-header {
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+body {
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
