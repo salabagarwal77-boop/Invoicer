@@ -160,6 +160,11 @@ const Company = {
         <input class="inp" id="fLoyaltyRate" type="number" value="${f ? (f.loyaltyPct || '') : ''}" placeholder="Loyalty Earn % (e.g. 1)">
         <input class="inp" id="fAppPin" maxlength="4" inputmode="numeric" value="${DB.state.pin || ''}" placeholder="4-Digit App PIN (Optional)">
       </div>
+      <div style="font-size:12px;font-weight:700;margin:6px 0 4px;color:var(--blue)">INVOICE SERIES &amp; PREFIX</div>
+      <div class="grid2">
+        <input class="inp" id="fInvPrefix" value="${f ? (f.invPrefix || '') : ''}" placeholder="Prefix (e.g. OH/26-27/)">
+        <input class="inp" id="fInvStart" type="number" value="${f ? (f.invStart || 1) : 1}" placeholder="Starting No (default 1)">
+      </div>
       <div style="font-size:12px;font-weight:700;margin:6px 0 4px;color:var(--blue)">AUTHORIZED SIGNATURE (DRAW OR UPLOAD IMAGE)</div>
       <div style="margin-bottom:6px;font-size:11.5px;background:#f8fafc;padding:7px;border-radius:8px">
         Upload Signature Photo: <input type="file" accept="image/*" onchange="Company.onImagePick(event,'sig')" style="font-size:11px">
@@ -234,6 +239,8 @@ const Company = {
       loyaltyPct: Number($('fLoyaltyRate').value) || 0,
       logo: this.logoData,
       sig: this.sigData,
+      invPrefix: $('fInvPrefix') ? $('fInvPrefix').value.trim() : '',
+      invStart: $('fInvStart') ? (Number($('fInvStart').value) || 1) : 1,
       tpl: existing && existing.tpl ? existing.tpl : Object.assign({}, DEFAULT_TPL)
     };
     const newPin = $('fAppPin').value.trim();

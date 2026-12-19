@@ -22,7 +22,11 @@ const Vouchers = {
     $('invFormTitle').textContent = (editTxn ? 'Edit ' : '') + (titles[type] || type);
     $('invEditId').value = editTxn ? editTxn.id : '';
     const count = DB.firmTxns().filter(t => t.type === type).length + 1;
-    $('invNo').value = editTxn ? editTxn.no : count;
+    const fCur = DB.activeFirm();
+    const pfx = (type === 'Sale' && fCur && fCur.invPrefix) ? fCur.invPrefix : '';
+    const stNo = (type === 'Sale' && fCur && fCur.invStart) ? Number(fCur.invStart) : 1;
+    const nextNum = stNo + DB.firmTxns().filter(t => t.type === type).length;
+    $('invNo').value = editTxn ? editTxn.no : (pfx ? `${pfx}${String(nextNum).padStart(3, '0')}` : nextNum);
     $('invDate').value = editTxn ? editTxn.date : DB.today();
 
     $('invTaxMode').value = editTxn ? (editTxn.taxMode || 'incl') : 'incl';

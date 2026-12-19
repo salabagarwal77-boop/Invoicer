@@ -553,7 +553,10 @@ const Reports = {
     const sB2b = sum(b2b), sB2c = sum(b2c);
     $('utilTitle').textContent = 'GSTR-1 Outward Supplies';
     $('utilBody').innerHTML = `
-      <button class="btn-pill-blue" style="margin-bottom:8px" onclick="DB.exportCsv('GSTR1_Report',[['InvNo','Date','Party','GSTIN','State','Taxable','GST','Total'],...DB.firmTxns().filter(t=>t.type==='Sale').map(s=>[s.no,s.date,s.partyName,s.partyGstin||'B2C',s.partyState,s.taxableTotal,s.taxTotal,s.total])])">Export GSTR-1 CSV</button>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button class="btn-pill-blue" onclick="DB.exportCsv('GSTR1_Report',[['InvNo','Date','Party','GSTIN','State','Taxable','GST','Total'],...DB.firmTxns().filter(t=>t.type==='Sale').map(s=>[s.no,s.date,s.partyName,s.partyGstin||'B2C',s.partyState,s.taxableTotal,s.taxTotal,s.total])])">Export CSV</button>
+        <button class="btn-pill-blue" style="background:#059669;color:#fff" onclick="Reports.exportGstr1Json()">Export GSTR-1 JSON</button>
+      </div>
       <table class="tbl-rep">
         <tr><th>Category</th><th>Bills</th><th>Taxable</th><th>GST</th><th>Total</th></tr>
         <tr><td>B2B (With GSTIN)</td><td>${b2b.length}</td><td>&#8377;${sB2b.taxb.toFixed(0)}</td><td>&#8377;${sB2b.tax.toFixed(0)}</td><td>&#8377;${sB2b.tot}</td></tr>
@@ -564,6 +567,25 @@ const Reports = {
         ${sales.map(s => `<tr><td>${s.no}</td><td>${DB.fmtDate(s.date)}</td><td>${s.partyName}<br><small>${s.partyGstin || 'B2C'}</small></td><td>&#8377;${s.taxableTotal}</td><td>&#8377;${s.taxTotal}</td></tr>`).join('') || '<tr><td colspan="5">No Sales</td></tr>'}
       </table>
     `;
+  },
+
+
+  exportGstr1Json() {
+    const f = DB.activeFirm() || {};
+    const sales = DB.firmTxns().filter(t => t.type === 'Sale');
+    const b2b = sales.filter(t => t.partyGstin && t.partyGstin.length >= 10).map(s => ({
+      ctin: s.partyGstin,
+      inv: [{ inum: String(s.no), idt: s.date, val: Number(s.total || 0), txval: Number(s.taxableTotal || 0), tax: Number(s.taxTotal || 0), pos: s.partyState || '' }]
+    }));
+    const b2cs = sales.filter(t => !t.partyGstin || t.partyGstin.length < 10).map(s => ({
+      inum: String(s.no), idt: s.date, sply_ty: 'INTRA', txval: Number(s.taxableTotal || 0), tax: Number(s.taxTotal || 0), val: Number(s.total || 0)
+    }));
+    const payload = { gstin: f.gstin || '', fp: DB.today().slice(5, 7) + DB.today().slice(0, 4), b2b, b2cs };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `GSTR1_${(f.name || 'Firm').replace(/\s+/g, '_')}_${DB.today()}.json`;
+    a.click();
   },
 
   renderGstr2() {
@@ -642,22 +664,35 @@ const Reports = {
   },
 
   renderPnL() {
-    const txns = DB.firmTxns();
-    const sale = txns.filter(t => t.type === 'Sale').reduce((s, t) => s + t.taxableTotal, 0);
-    const saleRet = txns.filter(t => t.type === 'SaleReturn').reduce((s, t) => s + t.taxableTotal, 0);
-    const purch = txns.filter(t => t.type === 'Purchase').reduce((s, t) => s + t.taxableTotal, 0);
-    const purchRet = txns.filter(t => t.type === 'PurchaseReturn').reduce((s, t) => s + t.taxableTotal, 0);
-    const exp = txns.filter(t => t.type === 'Expense').reduce((s, t) => s + t.total, 0);
-    const inc = txns.filter(t => t.type === 'OtherIncome').reduce((s, t) => s + t.total, 0);
-    const payDisc = txns.filter(t => t.type === 'Payment-In').reduce((s, t) => s + (t.payDisc || 0), 0);
-    const netProfit = +((sale - saleRet) + inc - (purch - purchRet) - exp - payDisc).toFixed(2);
     $('utilTitle').textContent = 'Profit & Loss Statement';
     $('utilBody').innerHTML = `
+      <div class="grid2" style="margin-bottom:8px">
+        <div><label class="muted" style="font-size:10px">From Date</label><input class="inp" id="pnlFrom" type="date" onchange="Reports.calcPnLView()"></div>
+        <div><label class="muted" style="font-size:10px">To Date</label><input class="inp" id="pnlTo" type="date" value="${DB.today()}" onchange="Reports.calcPnLView()"></div>
+      </div>
+      <div id="pnlResultBox"></div>
+    `;
+    this.calcPnLView();
+  },
+
+  calcPnLView() {
+    const from = $('pnlFrom') ? $('pnlFrom').value : '';
+    const to = $('pnlTo') ? $('pnlTo').value : '';
+    const txns = DB.firmTxns().filter(t => (!from || t.date >= from) && (!to || t.date <= to));
+    const sale = txns.filter(t => t.type === 'Sale').reduce((s, t) => s + (t.taxableTotal || 0), 0);
+    const saleRet = txns.filter(t => t.type === 'SaleReturn').reduce((s, t) => s + (t.taxableTotal || 0), 0);
+    const purch = txns.filter(t => t.type === 'Purchase').reduce((s, t) => s + (t.taxableTotal || 0), 0);
+    const purchRet = txns.filter(t => t.type === 'PurchaseReturn').reduce((s, t) => s + (t.taxableTotal || 0), 0);
+    const exp = txns.filter(t => t.type === 'Expense').reduce((s, t) => s + (t.total || 0), 0);
+    const inc = txns.filter(t => t.type === 'OtherIncome').reduce((s, t) => s + (t.total || 0), 0);
+    const payDisc = txns.filter(t => t.type === 'Payment-In').reduce((s, t) => s + (t.payDisc || 0), 0);
+    const netProfit = +((sale - saleRet) + inc - (purch - purchRet) - exp - payDisc).toFixed(2);
+    $('pnlResultBox').innerHTML = `
       <div class="row-item"><span>Net Sales (Excl. GST)</span><b class="green">&#8377; ${(sale - saleRet).toFixed(2)}</b></div>
       <div class="row-item"><span>Other Income</span><b class="green">&#8377; ${inc.toFixed(2)}</b></div>
       <div class="row-item"><span>Net Purchases (Excl. GST)</span><b>&#8377; ${(purch - purchRet).toFixed(2)}</b></div>
       <div class="row-item"><span>Expenses &amp; Payment Discounts</span><b class="orange">&#8377; ${(exp + payDisc).toFixed(2)}</b></div>
-      <div class="row-item"><span>Net Profit / Loss</span><b class="${netProfit >= 0 ? 'green' : 'red'}">&#8377; ${netProfit}</b></div>
+      <div class="row-item" style="background:${netProfit>=0?'#f0fdf4':'#fef2f2'}"><b>Net Profit / Loss</b><b class="${netProfit >= 0 ? 'green' : 'red'}">&#8377; ${netProfit}</b></div>
     `;
   },
 
@@ -841,8 +876,11 @@ const Reports = {
       </div>
       ${banks.map(b => `
         <div class="row-item">
-          <div><b>${b.name}</b><div class="row-sub">A/C: ${b.ac || '-'}</div></div>
-          <div class="row-amt green">&#8377;${DB.fmtNum(cb.bankMap[b.id] || 0)}</div>
+          <div><b>${b.name}</b><div class="row-sub">A/C: ${b.ac || '-'} &bull; Opening: &#8377;${DB.fmtNum(b.opening || 0)}</div></div>
+          <div style="text-align:right">
+            <div class="row-amt green">&#8377;${DB.fmtNum(cb.bankMap[b.id] || 0)}</div>
+            <button class="btn-pill-blue" style="font-size:10px;padding:2px 8px;margin-top:3px" onclick="Reports.editBankOpening(${b.id})">Edit Opening</button>
+          </div>
         </div>`).join('')}
 
       <b style="font-size:12px;display:block;margin-top:8px;color:var(--blue)">DEPOSIT / WITHDRAW / BANK TRANSFER / ADJUST</b>
@@ -926,6 +964,16 @@ const Reports = {
 
   onCbTypeChange() {
     if ($('cbBank2')) $('cbBank2').style.display = $('cbType').value === 'BankToBank' ? 'block' : 'none';
+  },
+
+  editBankOpening(id) {
+    const b = DB.firmBanks().find(x => x.id === id);
+    if (!b) return;
+    const val = prompt(`${b.name} ka naya Opening Balance enter karein:`, b.opening || 0);
+    if (val === null) return;
+    b.opening = Number(val) || 0;
+    DB.save();
+    this.renderCashBank();
   },
 
   addBank() {
