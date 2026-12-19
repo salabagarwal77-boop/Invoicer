@@ -647,16 +647,82 @@ const DB = {
       addedNames.push(cleanName);
       lastNewId = newFirmId;
 
-      const copyScoped = (arrName) => {
+      const itemMap = new Map();
+      const partyMap = new Map();
+      const bankMap = new Map();
+      const godownMap = new Map();
+
+      const makeNewId = (offset) => newFirmId + offset + Math.floor(Math.random() * 99999);
+
+      const copyScoped = (arrName, idMap = null, transform = null) => {
         const srcArr = parsed[arrName] || [];
         srcArr.filter(x => x.firmId === srcId).forEach((row, idx) => {
-          this.state[arrName].push(Object.assign({}, row, {
-            id: newFirmId + idx + Math.floor(Math.random() * 99999),
-            firmId: newFirmId
-          }));
+          const newId = makeNewId((idx + 1) * 10);
+          if (idMap && row.id !== undefined) idMap.set(String(row.id), newId);
+          let cloned = Object.assign({}, row, { id: newId, firmId: newFirmId });
+          if (transform) cloned = transform(cloned);
+          this.state[arrName].push(cloned);
         });
       };
-      ['banks','parties','items','txns','boms','productions','godowns','transfers','cheques','loans','assets','recycleBin'].forEach(copyScoped);
+
+      // 1. Copy master entities first and record Old ID -> New ID maps
+      copyScoped('godowns', godownMap);
+      copyScoped('banks', bankMap);
+      copyScoped('parties', partyMap);
+      copyScoped('items', itemMap, (row) => {
+        if (row.godownId !== undefined && godownMap.has(String(row.godownId))) {
+          row.godownId = godownMap.get(String(row.godownId));
+        }
+        return row;
+      });
+
+      // 2. Copy BOMs and relink fgId & raw material itemIds
+      copyScoped('boms', null, (row) => {
+        if (row.fgId !== undefined && itemMap.has(String(row.fgId))) {
+          row.fgId = itemMap.get(String(row.fgId));
+        }
+        if (Array.isArray(row.materials)) {
+          row.materials = row.materials.map(m => {
+            const nm = Object.assign({}, m);
+            if (nm.itemId !== undefined && itemMap.has(String(nm.itemId))) {
+              nm.itemId = itemMap.get(String(nm.itemId));
+            }
+            return nm;
+          });
+        }
+        return row;
+      });
+
+      // 3. Copy transactions and relink partyId, bankId, and line itemIds
+      copyScoped('txns', null, (row) => {
+        if (row.partyId !== undefined && partyMap.has(String(row.partyId))) {
+          row.partyId = partyMap.get(String(row.partyId));
+        }
+        if (row.bankId !== undefined && bankMap.has(String(row.bankId))) {
+          row.bankId = bankMap.get(String(row.bankId));
+        }
+        if (Array.isArray(row.lines)) {
+          row.lines = row.lines.map(l => {
+            const nl = Object.assign({}, l);
+            if (nl.itemId !== undefined && itemMap.has(String(nl.itemId))) {
+              nl.itemId = itemMap.get(String(nl.itemId));
+            }
+            return nl;
+          });
+        }
+        return row;
+      });
+
+      // 4. Copy productions and relink fgId
+      copyScoped('productions', null, (row) => {
+        if (row.fgId !== undefined && itemMap.has(String(row.fgId))) {
+          row.fgId = itemMap.get(String(row.fgId));
+        }
+        return row;
+      });
+
+      // 5. Copy remaining scoped arrays
+      ['transfers','cheques','loans','assets','recycleBin'].forEach(a => copyScoped(a));
     });
 
     this.state.activeFirmId = lastNewId;
