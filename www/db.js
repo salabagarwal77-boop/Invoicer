@@ -392,13 +392,50 @@ const DB = {
     try { window.print(); } catch (e) { alert('PDF export failed. Internet check karein ya Share option use karein.'); }
   },
 
-  exportCsv(filename, rows) {
+  async exportCsv(filename, rows) {
     const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const cleanName = String(filename || 'Report').replace(/[^a-zA-Z0-9_-]/g, '_') + '_' + this.today() + '.csv';
+
+    // 1. Native Capacitor Android Share / Save
+    try {
+      const cap = window.Capacitor;
+      const isNative = cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform();
+      const fs = isNative && cap.Plugins && cap.Plugins.Filesystem;
+      const sh = isNative && cap.Plugins && cap.Plugins.Share;
+      if (isNative && fs && sh) {
+        const res = await fs.writeFile({
+          path: cleanName,
+          data: csv,
+          directory: 'CACHE',
+          encoding: 'utf8'
+        });
+        await sh.share({
+          title: cleanName,
+          text: 'CSV Export from EasyAccounting',
+          url: res.uri,
+          dialogTitle: 'Save or Share CSV'
+        });
+        return;
+      }
+    } catch (e) {
+      console.warn('Native CSV export fallback:', e);
+    }
+
+    // 2. Web Share API fallback
+    try {
+      const file = new File([csv], cleanName, { type: 'text/csv' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: cleanName, text: 'CSV Export' });
+        return;
+      }
+    } catch (e) {}
+
+    // 3. Browser download fallback
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename + '_' + this.today() + '.csv';
+    a.download = cleanName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },

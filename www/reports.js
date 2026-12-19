@@ -23,9 +23,8 @@ const Reports = {
   },
 
   printCurrentReport() {
-    document.body.classList.add('printing-report');
-    DB.exportPdf('printArea', 'Report');
-    setTimeout(() => document.body.classList.remove('printing-report'), 600);
+    const title = ($('utilTitle') && $('utilTitle').textContent) ? $('utilTitle').textContent.trim() : 'Report';
+    DB.exportPdf('utilBody', title);
   },
 
   open(view) {

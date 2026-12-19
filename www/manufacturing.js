@@ -135,17 +135,23 @@ const Manufacturing = {
       </div>
       <b style="font-size:12px;color:var(--muted)">ITEM MANUFACTURING FORMULAS (TAP TO EDIT)</b>
       <div style="margin:6px 0 12px">
-        ${boms.map(b => `
-          <div class="row-item" onclick="Manufacturing.openBomForm(${b.fgId}, '${b.variantName || ''}')">
+        ${boms.map(b => {
+          const cleanName = (b.fgName || '').replace(/\s*\(Size\s+[^)]+\)\s*$/i, '').trim();
+          const dispName = b.variantName ? `${cleanName} (Size ${b.variantName})` : (b.fgName || cleanName);
+          const safeVar = String(b.variantName || '').replace(/'/g, "");
+          return `
+          <div class="row-item" onclick="Manufacturing.openBomForm(${b.fgId}, '${safeVar}')">
             <div>
-              <b>${b.fgName}${b.variantName ? ' (Size ' + b.variantName + ')' : ''}</b> (For ${b.outQty} ${b.fgUnit})
-              <div class="row-sub">Raw Materials: ${b.materials.length} | Extra Costs: ${(b.extraList||[]).length}</div>
+              <b>${dispName}</b> (For ${b.outQty} ${b.fgUnit})
+              <div class="row-sub">Raw Materials: ${(b.materials||[]).length} | Extra Costs: ${(b.extraList||[]).length}</div>
             </div>
-            <div style="display:flex;gap:5px">
-              <button class="btn-pill-blue" onclick="event.stopPropagation();Manufacturing.openBomForm(${b.fgId}, '${b.variantName || ''}')">Edit</button>
+            <div style="display:flex;gap:4px;flex-shrink:0">
+              <button class="btn-pill-blue" onclick="event.stopPropagation();Manufacturing.openBomForm(${b.fgId}, '${safeVar}')">Edit</button>
               <button class="btn-pill-blue" style="background:#dcfce7;color:var(--green)" onclick="event.stopPropagation();Manufacturing.openProduceModal(${b.id})">Produce</button>
+              <button class="btn-pill-blue" style="background:#fee2e2;color:var(--red)" onclick="event.stopPropagation();Manufacturing.deleteBom(${b.id})">Del</button>
             </div>
-          </div>`).join('') || '<p class="row-sub">Abhi kisi item ka manufacturing formula set nahi hai.</p>'}
+          </div>`;
+        }).join('') || '<p class="row-sub">Abhi kisi item ka manufacturing formula set nahi hai.</p>'}
       </div>
       <b style="font-size:12px;color:var(--muted)">PRODUCTION HISTORY (TAP TO EDIT / DELETE)</b>
       <div style="margin-top:6px">
@@ -301,7 +307,7 @@ const Manufacturing = {
 
   deleteBom(id) {
     if (!confirm('Is formula ko delete karein?')) return;
-    DB.state.boms = DB.state.boms.filter(b => b.id !== id);
+    DB.state.boms = DB.state.boms.filter(b => Number(b.id) !== Number(id));
     DB.save();
     this.openManager();
   },
@@ -318,9 +324,8 @@ const Manufacturing = {
     const bomObj = {
       id: Date.now(),
       firmId: DB.state.activeFirmId,
-      fgId,
+      fgId: Number(fgId),
       fgName: variantName ? `${fg.name} (Size ${variantName})` : fg.name,
-      variantName,
       variantName,
       fgUnit: fg.unit,
       outQty,
@@ -328,7 +333,7 @@ const Manufacturing = {
       extraList: JSON.parse(JSON.stringify(this.bomExtraCosts))
     };
 
-    const idx = DB.state.boms.findIndex(b => b.firmId === DB.state.activeFirmId && b.fgId === fgId && (b.variantName || '').trim().toLowerCase() === variantName.trim().toLowerCase());
+    const idx = DB.state.boms.findIndex(b => Number(b.firmId) === Number(DB.state.activeFirmId) && Number(b.fgId) === Number(fgId) && (b.variantName || '').trim().toLowerCase() === variantName.trim().toLowerCase());
     if (idx >= 0 && !confirm(`Is item${variantName ? ' (Size: ' + variantName + ')' : ''} ka BOM pehle se bana hai. Purane BOM ko update karein?`)) return;
     if (idx >= 0) {
       bomObj.id = DB.state.boms[idx].id;
