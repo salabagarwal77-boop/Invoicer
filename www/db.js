@@ -501,7 +501,32 @@ const DB = {
     const jsonStr = JSON.stringify(payload, null, 2);
     const fname = this.getBackupFilename(scope);
 
-    // 1. If user previously picked a directory handle
+    // 1. Native Capacitor Android Filesystem + Share (Primary for APK)
+    try {
+      const cap = window.Capacitor;
+      const isNative = cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform();
+      const fs = isNative && cap.Plugins && cap.Plugins.Filesystem;
+      const sh = isNative && cap.Plugins && cap.Plugins.Share;
+      if (isNative && fs && sh) {
+        const res = await fs.writeFile({
+          path: fname,
+          data: jsonStr,
+          directory: 'CACHE',
+          encoding: 'utf8'
+        });
+        await sh.share({
+          title: fname,
+          text: 'Offline Backup from EasyAccounting',
+          url: res.uri,
+          dialogTitle: 'Save Backup (WhatsApp / Drive / Downloads)'
+        });
+        return;
+      }
+    } catch (e) {
+      console.warn('Native backup share fallback:', e);
+    }
+
+    // 2. If user previously picked a directory handle
     if (this._dirHandle) {
       try {
         const fh = await this._dirHandle.getFileHandle(fname, { create: true });
@@ -513,7 +538,7 @@ const DB = {
       } catch (e) {}
     }
 
-    // 2. Modern Save File Picker (choose exact folder & filename)
+    // 3. Modern Save File Picker (choose exact folder & filename)
     if (window.showSaveFilePicker) {
       try {
         const handle = await window.showSaveFilePicker({
@@ -530,7 +555,7 @@ const DB = {
       }
     }
 
-    // 3. Android WebView Share Sheet (Save to Downloads, File Manager, Drive, WhatsApp)
+    // 4. Web Share API fallback
     try {
       const file = new File([jsonStr], fname, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -539,7 +564,7 @@ const DB = {
       }
     } catch (e) {}
 
-    // 4. Direct browser download fallback
+    // 5. Direct browser download fallback
     this.downloadBackup(scope);
   },
 
