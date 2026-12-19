@@ -29,6 +29,15 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Generate App Icon & Splash Screen
+        run: |
+          if [ -d "assets" ]; then
+            npm install --no-save @capacitor/assets
+            npx @capacitor/assets generate --android
+          else
+            echo "assets/ folder not found, skipping icon generation"
+          fi
+
       - name: Build Debug APK
         run: |
           cd android
