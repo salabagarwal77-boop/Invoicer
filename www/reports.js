@@ -237,7 +237,7 @@ const Reports = {
     if (!p) return;
     const from = $('psFrom').value;
     const to = $('psTo').value;
-    const allTxns = DB.firmTxns().filter(t => t.partyId === pid).sort((a, b) => a.date.localeCompare(b.date));
+    const allTxns = DB.firmTxns().filter(t => t.partyId === pid || t.toPartyId === pid).sort((a, b) => a.date.localeCompare(b.date));
 
     // Calculate net effect of all transactions to deduce opening balance
     let netTxnDelta = 0;
@@ -250,6 +250,10 @@ const Reports = {
       else if (t.type === 'PurchaseReturn') { dr = t.total; }
       else if (t.type === 'Payment-In') { cr = t.total + (t.payDisc || 0); }
       else if (t.type === 'Payment-Out') { dr = t.total + (t.payDisc || 0); }
+      else if (t.type === 'PartyTransfer') {
+        if (t.partyId === pid) cr = t.total;
+        if (t.toPartyId === pid) dr = t.total;
+      }
       netTxnDelta += (dr - cr);
       rows.push({ t, dr, cr });
     });
@@ -513,6 +517,7 @@ const Reports = {
         if (t.type === 'BankToCash') { addB(t.bankId, -t.total); cash += t.total; }
         if (t.type === 'BankToBank') { addB(t.fromBankId, -t.total); addB(t.toBankId, t.total); }
         if (t.type === 'BankAdj') { addB(t.bankId, t.total); }
+        if (t.type === 'CashAdjust') { cash += (t.adjType === 'reduce' ? -Number(t.total || 0) : Number(t.total || 0)); }
       }
     });
     const bankTotal = Object.values(bankMap).reduce((s, v) => s + v, 0) + defaultBank;
@@ -854,7 +859,10 @@ const Reports = {
         <select class="inp" id="cbBank1">${banks.map(b=>`<option value="${b.id}">${b.name}</option>`).join('')}</select>
         <select class="inp" id="cbBank2" style="display:none">${banks.map(b=>`<option value="${b.id}">${b.name}</option>`).join('')}</select>
       </div>
-      <input class="inp" id="cbNote" placeholder="Note / Reference (e.g. ATM Withdrawn / Interest)">
+      <div class="grid2">
+        <input class="inp" id="cbDate" type="date" value="${DB.today()}">
+        <input class="inp" id="cbNote" placeholder="Note / Reference">
+      </div>
       <button class="btn-full" onclick="Reports.saveContra()">Save Bank Entry</button>
 
       <b style="font-size:12px;display:block;margin:14px 0 6px;color:var(--muted)">BANK TRANSACTIONS (TAP ANY ENTRY TO EDIT OR DELETE)</b>
@@ -939,7 +947,7 @@ const Reports = {
     const b2 = Number($('cbBank2').value) || null;
     DB.state.txns.push({
       id: Date.now(), firmId: DB.state.activeFirmId, type,
-      partyName: type, total: amt, date: DB.today(), mode: 'Contra',
+      partyName: type, total: amt, date: ($('cbDate') && $('cbDate').value) || DB.today(), mode: 'Contra',
       bankId: b1, fromBankId: b1, toBankId: b2, note: $('cbNote').value.trim()
     });
     DB.save();
