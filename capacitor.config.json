@@ -1,0 +1,14 @@
+{
+  "appId": "com.omhosiery.easyaccounting",
+  "appName": "EasyAccounting",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": false,
+      "androidBiometric": {
+        "biometricAuth": false
+      }
+    }
+  }
+}
