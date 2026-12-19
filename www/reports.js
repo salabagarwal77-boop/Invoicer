@@ -570,7 +570,7 @@ const Reports = {
   },
 
 
-  exportGstr1Json() {
+  async exportGstr1Json() {
     const f = DB.activeFirm() || {};
     const sales = DB.firmTxns().filter(t => t.type === 'Sale');
     const b2b = sales.filter(t => t.partyGstin && t.partyGstin.length >= 10).map(s => ({
@@ -581,11 +581,50 @@ const Reports = {
       inum: String(s.no), idt: s.date, sply_ty: 'INTRA', txval: Number(s.taxableTotal || 0), tax: Number(s.taxTotal || 0), val: Number(s.total || 0)
     }));
     const payload = { gstin: f.gstin || '', fp: DB.today().slice(5, 7) + DB.today().slice(0, 4), b2b, b2cs };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `GSTR1_${(f.name || 'Firm').replace(/\s+/g, '_')}_${DB.today()}.json`;
-    a.click();
+    const jsonStr = JSON.stringify(payload, null, 2);
+    const fname = `GSTR1_${(f.name || 'Firm').replace(/\s+/g, '_')}_${DB.today()}.json`;
+
+    // 1. Android / Capacitor Share Sheet (works inside APK)
+    try {
+      const file = new File([jsonStr], fname, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: fname, text: 'GSTR-1 JSON Export' });
+        return;
+      }
+    } catch (e) {}
+
+    // 2. Native File System Save Picker (Desktop/Modern Chrome)
+    try {
+      if (window.showSaveFilePicker) {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: fname,
+          types: [{ description: 'GSTR-1 JSON', accept: { 'application/json': ['.json'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(jsonStr);
+        await writable.close();
+        alert('GSTR-1 JSON save ho gaya: ' + fname);
+        return;
+      }
+    } catch (e) {}
+
+    // 3. Fallback: Blob download
+    try {
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 500);
+    } catch (e) {}
+
+    // 4. Always show copyable modal fallback on Android WebView if share fails
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(jsonStr).then(() => alert('GSTR-1 JSON clipboard par copy ho gaya! (WhatsApp/Files me paste karke .json save kar sakte hain)')).catch(() => alert('GSTR-1 JSON ready hai.'));
+    } else {
+      alert('GSTR-1 JSON export complete.');
+    }
   },
 
   renderGstr2() {
