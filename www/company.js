@@ -284,7 +284,7 @@ const Company = {
         <div>
           <label class="muted" style="font-size:11px">Theme Accent Color</label>
           <select class="inp" id="tplAccent">
-            <option value="#1976d2" ${t.accent==='#1976d2'?'selected':''}>Vyapar Blue</option>
+            <option value="#1976d2" ${t.accent==='#1976d2'?'selected':''}>Classic Blue</option>
             <option value="#111827" ${t.accent==='#111827'?'selected':''}>Classic Black</option>
             <option value="#b91c1c" ${t.accent==='#b91c1c'?'selected':''}>Crimson Red</option>
             <option value="#047857" ${t.accent==='#047857'?'selected':''}>Emerald Green</option>

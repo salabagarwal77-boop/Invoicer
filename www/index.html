@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Offline Vyapar Ultimate</title>
+<title>EasyAccounting</title>
 <link rel="stylesheet" href="style.css">
   <script src="html2pdf.bundle.min.js"></script>
 </head>
@@ -34,41 +34,66 @@
     <div class="drw-switch-link" onclick="Company.openManager()">Change / Add Company &rsaquo;</div>
   </div>
   <div class="drw-list">
-    <div class="drw-item" onclick="UI.goTab('parties')"><span>&#128101; Parties &amp; Khata</span></div>
+    <div class="drw-item" onclick="UI.goTab('parties')"><span>&#128101; Parties &amp; Khata</span><button class="drw-mini-btn" onclick="event.stopPropagation();Inventory.openPartyForm()">+</button></div>
     <div class="drw-item" onclick="UI.goTab('items')"><span>&#128230; Items &amp; Stock</span><button class="drw-mini-btn" onclick="event.stopPropagation();Inventory.openStockAdj()">Adj</button></div>
-    <div class="drw-item" onclick="Inventory.openGodownManager()"><span>&#127981; Godowns &amp; Stock Transfer</span></div>
-    <div class="drw-item" onclick="Manufacturing.openManager()"><span>&#9881; Manufacturing &amp; BOM</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="RateCard.openBuilder()"><span>&#128195; Rate Card / Price List PDF</span><span class="drw-plus">PDF</span></div>
     <div class="drw-item" onclick="Reports.open('dashboard')"><span>&#128202; Business Dashboard</span></div>
     <div class="drw-item" onclick="Reports.open('menu')"><span>&#128200; All Reports (GST &amp; P&amp;L)</span></div>
-    <div class="drw-item" onclick="Reports.open('itemhealth')"><span>&#127942; Item Health Analysis (Good/Bad)</span></div>
-    <div class="drw-item" onclick="Reports.open('partyintel')"><span>&#129504; Party Intelligence &amp; Aging</span></div>
 
-    <div class="drw-sec-lbl">SALE &amp; PURCHASE VOUCHERS</div>
-    <div class="drw-item" onclick="Vouchers.openForm('Sale')"><span>&#129534; Sale Invoice</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('SaleOrder')"><span>&#128203; Sale Order</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('Estimate')"><span>&#128221; Estimate / Quotation</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('Proforma')"><span>&#128196; Proforma Invoice</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('Challan')"><span>&#128666; Delivery Challan</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('ChallanReturn')"><span>&#8617; Goods Return on Challan</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('SaleReturn')"><span>&#8617; Sale Return (Credit Note)</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('Purchase')"><span>&#128722; Purchase Bill</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('PurchaseOrder')"><span>&#128230; Purchase Order (PO)</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openForm('PurchaseReturn')"><span>&#8618; Purchase Return (Debit Note)</span><span class="drw-plus">+</span></div>
-    <div class="drw-item" onclick="Vouchers.openPayForm('Expense')"><span>&#128184; Expense &amp; Other Income</span><span class="drw-plus">+</span></div>
+    <div class="drw-acc-hdr" onclick="UI.toggleDrwAcc('accSale')">
+      <span>&#129534; Sale</span><span class="drw-acc-arrow" id="arr-accSale">&#8964;</span>
+    </div>
+    <div class="drw-acc-body" id="accSale">
+      <div class="drw-sub-item" onclick="Vouchers.openForm('Sale')"><span>Sale Invoice</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openPayForm('Payment-In')"><span>Payment-In</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('SaleReturn')"><span>Sale Return / Credit Note</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('Estimate')"><span>Estimate / Quotation</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('SaleOrder')"><span>Sale Order</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('Challan')"><span>Delivery Challan</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('Proforma')"><span>Proforma Invoice</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('ChallanReturn')"><span>Goods Return on Challan</span><span class="drw-plus-circle">+</span></div>
+    </div>
 
-    <div class="drw-sec-lbl">CASH, BANK, LOANS &amp; ASSETS</div>
-    <div class="drw-item" onclick="Reports.open('cashbank')"><span>&#127974; Bank Accounts &amp; Cash</span></div>
-    <div class="drw-item" onclick="Reports.open('cheque')"><span>&#128179; Cheque Register</span></div>
-    <div class="drw-item" onclick="Reports.open('loans')"><span>&#128176; Loan Accounts</span></div>
-    <div class="drw-item" onclick="Reports.open('assets')"><span>&#127970; Fixed Assets</span></div>
+    <div class="drw-acc-hdr" onclick="UI.toggleDrwAcc('accPurch')">
+      <span>&#128722; Purchase</span><span class="drw-acc-arrow" id="arr-accPurch">&#8964;</span>
+    </div>
+    <div class="drw-acc-body" id="accPurch">
+      <div class="drw-sub-item" onclick="Vouchers.openForm('Purchase')"><span>Purchase Bills</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openPayForm('Payment-Out')"><span>Payment-Out</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('PurchaseReturn')"><span>Purchase Return / Debit Note</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openForm('PurchaseOrder')"><span>Purchase Order (PO)</span><span class="drw-plus-circle">+</span></div>
+    </div>
 
-    <div class="drw-sec-lbl">SETTINGS &amp; UTILITIES</div>
+    <div class="drw-item" onclick="Vouchers.openPayForm('Expense')"><span>&#128184; Expense</span><span class="drw-plus-circle">+</span></div>
+
+    <div class="drw-acc-hdr" onclick="UI.toggleDrwAcc('accCash')">
+      <span>&#127974; Cash, Bank &amp; Assets</span><span class="drw-acc-arrow" id="arr-accCash">&#8964;</span>
+    </div>
+    <div class="drw-acc-body" id="accCash">
+      <div class="drw-sub-item" onclick="Reports.open('cashbank')"><span>Bank Accounts</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openCashAdjust()"><span>Cash In-Hand (Adjust)</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Reports.open('cheque')"><span>Cheques</span></div>
+      <div class="drw-sub-item" onclick="Reports.open('loans')"><span>Loan Accounts</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="Reports.open('assets')"><span>Fixed Assets (FA)</span><span class="drw-plus-circle">+</span></div>
+    </div>
+
+    <div class="drw-acc-hdr" onclick="UI.toggleDrwAcc('accMore')">
+      <span>&#9881; Manufacturing &amp; Tools</span><span class="drw-acc-arrow" id="arr-accMore">&#8964;</span>
+    </div>
+    <div class="drw-acc-body" id="accMore">
+      <div class="drw-sub-item" onclick="Inventory.openGodownManager()"><span>Godowns &amp; Stock Transfer</span></div>
+      <div class="drw-sub-item" onclick="Manufacturing.openManager()"><span>Manufacturing &amp; BOM</span><span class="drw-plus-circle">+</span></div>
+      <div class="drw-sub-item" onclick="RateCard.openBuilder()"><span>Rate Card / Price List PDF</span></div>
+      <div class="drw-sub-item" onclick="Reports.open('itemhealth')"><span>Item Health Analysis</span></div>
+      <div class="drw-sub-item" onclick="Reports.open('partyintel')"><span>Party Intelligence &amp; Aging</span></div>
+      <div class="drw-sub-item" onclick="Vouchers.openPartyTransfer()"><span>Party-to-Party Transfer</span><span class="drw-plus-circle">+</span></div>
+    </div>
+
+    <div class="drw-sec-lbl">SETTINGS &amp; BACKUP</div>
     <div class="drw-item" onclick="Company.openTemplateSettings()"><span>&#127912; Bill Template Customizer</span></div>
-    <div class="drw-item" onclick="Company.openAppSettings()"><span>&#9881; General, Tax, Item &amp; Party Settings</span></div>
+    <div class="drw-item" onclick="Company.openAppSettings()"><span>&#9881; General &amp; Tax Settings</span></div>
     <div class="drw-item" onclick="Company.openSettings()"><span>&#128736; Firm, Logo, Signature &amp; PIN</span></div>
-    <div class="drw-item" onclick="Company.openUtilities()"><span>&#129520; Utilities (Bulk Tax, FY Close, Bin)</span></div>
-    <div class="drw-item" onclick="DB.openBackupModal()"><span>&#128190; Offline Backup &amp; Restore</span></div>
+    <div class="drw-item" onclick="Company.openUtilities()"><span>&#129520; Utilities (FY Close, Bin)</span></div>
+    <div class="drw-item" onclick="DB.openBackupModal()"><span>&#128190; Backup &amp; Restore (Offline)</span></div>
   </div>
 </aside>
 
@@ -116,8 +141,21 @@
 <div class="search-row">
   <span class="search-ico">&#128269;</span>
   <input class="search-box" id="searchBox" placeholder="SEARCH PARTY..." oninput="UI.renderMain()">
-  <select class="filter-sel" id="filterSel" onchange="UI.renderMain()"></select>
+  <button class="icon-filter-btn" id="partyFilterBtn" title="Filter Party" onclick="UI.openPartyFilterModal()" style="display:inline-flex">&#9776;</button>
+  <select class="filter-sel" id="filterSel" onchange="UI.renderMain()" style="display:none"></select>
   <button class="btn-pill-blue" id="addMainBtn" onclick="UI.handleMainAdd()">+ New Party</button>
+  <button class="icon-btn" id="partyMoreBtn" title="More Options" onclick="UI.togglePartyMenu(event)" style="font-size:18px;padding:2px 6px">&#8942;</button>
+</div>
+<div class="party-menu-pop" id="partyMenuPop" style="display:none">
+  <div class="pm-item" onclick="UI.openBulkReminder()">Bulk Payment Reminder</div>
+  <div class="pm-item" onclick="UI.togglePartyGrouping()">
+    <span>Party Grouping</span>
+    <input type="checkbox" id="chkPartyGrouping" readonly style="pointer-events:none">
+  </div>
+  <div class="pm-item" onclick="UI.togglePartySortAZ()">
+    <span>Sort by Name [A-Z]</span>
+    <input type="checkbox" id="chkPartySortAZ" readonly style="pointer-events:none">
+  </div>
 </div>
 
 <!-- MAIN LIST -->
@@ -155,11 +193,13 @@
       <button class="q-btn" onclick="Vouchers.openPayForm('Expense')"><span>&#128184;</span>Expense</button>
       <button class="q-btn" onclick="Vouchers.openPayForm('OtherIncome')"><span>&#128176;</span>Other Income</button>
     </div>
-    <div class="q-sec">PRODUCTION, STOCK &amp; TRANSFER</div>
+    <div class="q-sec">OTHER TRANSACTIONS &amp; TRANSFERS</div>
     <div class="q-grid">
+      <button class="q-btn" onclick="Vouchers.openPartyTransfer()"><span>&#128260;</span>Party To Party</button>
+      <button class="q-btn" onclick="Vouchers.openCashAdjust()"><span>&#128181;</span>Adjust Cash</button>
+      <button class="q-btn" onclick="Reports.open('cashbank')"><span>&#127974;</span>Bank / Cash Xfer</button>
       <button class="q-btn" onclick="Manufacturing.openProduceModal()"><span>&#9881;</span>Manufacture</button>
       <button class="q-btn" onclick="Inventory.openTransferModal()"><span>&#128257;</span>Godown Transfer</button>
-      <button class="q-btn" onclick="Reports.open('cashbank')"><span>&#127974;</span>Bank / Cash Xfer</button>
     </div>
   </div>
 </div>
@@ -302,7 +342,7 @@
   </div>
 </div>
 
-<!-- VYAPAR-STYLE SALE / PURCHASE / ESTIMATE / CHALLAN / RETURN SCREEN -->
+<!-- EASYACCOUNTING SALE / PURCHASE / ESTIMATE / CHALLAN / RETURN SCREEN -->
 <div class="modal" id="invModal" onclick="if(event.target===this)UI.closeAll()">
   <div class="modal-box" style="max-width:650px">
     <div class="modal-hdr"><b id="invFormTitle">Sale</b><button class="icon-btn" onclick="UI.closeAll()">&times;</button></div>
@@ -328,7 +368,7 @@
       </select>
     </div>
 
-    <!-- BILLED ITEMS SECTION (VYAPAR CARD STYLE) -->
+    <!-- BILLED ITEMS SECTION -->
     <div class="billed-bar">
       <span>&#10004; Billed Items (<span id="billedCount">0</span>)</span>
       <button type="button" class="btn-pill-blue" style="background:#fff;color:var(--blue);padding:4px 10px" onclick="Vouchers.openAddItemPopup()">+ Add Items</button>
@@ -507,6 +547,65 @@
   <div class="modal-box" style="max-width:680px">
     <div class="modal-hdr"><b id="utilTitle">Details</b><div style="display:flex;gap:6px;align-items:center"><button class="btn-pill-blue" id="utilPrintBtn" style="background:var(--blue);color:#fff;display:none" onclick="Reports.printCurrentReport()">PDF / Print</button><button class="icon-btn" onclick="UI.closeAll()">&times;</button></div></div>
     <div id="utilBody"></div>
+  </div>
+</div>
+
+
+<!-- FILTER PARTY BOTTOM SHEET MODAL -->
+<div class="modal" id="partyFilterModal" onclick="if(event.target===this)UI.closeAll()">
+  <div class="modal-box" style="max-width:440px;border-radius:18px 18px 0 0;margin-top:auto">
+    <div class="modal-hdr"><b>Filter Party</b><button class="icon-btn" onclick="UI.closeAll()">&times;</button></div>
+    <label class="fp-row"><input type="checkbox" id="fpRecv"> <span>Receivable (You'll Get)</span></label>
+    <label class="fp-row"><input type="checkbox" id="fpPay"> <span>Payable (You'll Give)</span></label>
+    <div style="font-size:12px;font-weight:700;color:var(--muted);margin:12px 0 6px;border-top:1px solid var(--border);padding-top:10px">Party Groups</div>
+    <div id="fpGroupsBox"></div>
+    <div style="display:flex;gap:10px;margin-top:14px">
+      <button class="btn-outline" style="flex:1;margin:0;border-radius:24px" onclick="UI.clearPartyFilters()">Clear</button>
+      <button class="btn-full" style="flex:1;margin:0;border-radius:24px;background:#e11d48" onclick="UI.applyPartyFilters()">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- PARTY TO PARTY TRANSFER MODAL -->
+<div class="modal" id="p2pModal" onclick="if(event.target===this)UI.closeAll()">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-hdr"><b>Party-to-Party Transfer</b><button class="icon-btn" onclick="UI.closeAll()">&times;</button></div>
+    <div class="muted" style="font-size:11.5px;margin-bottom:8px">Ek party ke khate se doosri party ke khate me direct adjustment (Cash/Bank par koi asar nahi padega).</div>
+    <label class="muted" style="font-size:11px">From Party (Jiske khate se dena / transfer karna hai) *</label>
+    <select class="inp" id="p2pFrom"></select>
+    <label class="muted" style="font-size:11px">To Party (Jiske khate me jama karna hai) *</label>
+    <select class="inp" id="p2pTo"></select>
+    <div class="grid2">
+      <input class="inp" id="p2pAmt" type="number" step="any" placeholder="Amount (&#8377;) *">
+      <input class="inp" id="p2pDate" type="date">
+    </div>
+    <input class="inp" id="p2pNote" placeholder="Note / Description (Optional)">
+    <button class="btn-full" onclick="Vouchers.savePartyTransfer()">Save Transfer Entry</button>
+  </div>
+</div>
+
+<!-- CASH IN-HAND ADJUSTMENT MODAL -->
+<div class="modal" id="cashAdjModal" onclick="if(event.target===this)UI.closeAll()">
+  <div class="modal-box" style="max-width:480px">
+    <div class="modal-hdr"><b>Cash In-Hand Adjustment</b><button class="icon-btn" onclick="UI.closeAll()">&times;</button></div>
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:12.5px;font-weight:600;color:#1e40af">Current Cash In-Hand</span>
+      <b id="curCashHandVal" style="font-size:16px;color:#1e3a8a">&#8377; 0</b>
+    </div>
+    <div class="grid2">
+      <select class="inp" id="caType">
+        <option value="add">+ Add Cash (Jama)</option>
+        <option value="reduce">- Reduce Cash (Nikala)</option>
+      </select>
+      <input class="inp" id="caDate" type="date">
+    </div>
+    <input class="inp" id="caAmt" type="number" step="any" placeholder="Amount (&#8377;) *">
+    <input class="inp" id="caNote" placeholder="Reason (e.g. Opening Cash, Drawing, Recount)">
+    <button class="btn-full" onclick="Vouchers.saveCashAdjust()">Save Cash Adjustment</button>
+    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:8px">
+      <b style="font-size:12px;color:var(--muted)">Recent Cash Adjustments</b>
+      <div id="cashAdjHistory" style="max-height:170px;overflow-y:auto;margin-top:6px"></div>
+    </div>
   </div>
 </div>
 

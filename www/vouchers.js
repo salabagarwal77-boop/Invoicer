@@ -1199,3 +1199,119 @@ const Vouchers = {
     } else { alert(msg); }
   }
 };
+
+
+/* === v31: Party-to-Party Transfer & Cash In-Hand Adjustment === */
+Vouchers.openPartyTransfer = function() {
+  const parties = DB.firmParties();
+  if (parties.length < 2) return alert('Kam se kam 2 parties add honi chahiye!');
+  const opts = parties.map(p => `<option value="${p.id}">${p.name} (Bal: ₹${DB.fmtNum(p.bal)})</option>`).join('');
+  $('p2pFrom').innerHTML = opts;
+  $('p2pTo').innerHTML = opts;
+  if (parties.length > 1) $('p2pTo').selectedIndex = 1;
+  $('p2pAmt').value = '';
+  $('p2pDate').value = DB.today();
+  $('p2pNote').value = '';
+  UI.openModal('p2pModal');
+};
+
+Vouchers.savePartyTransfer = function() {
+  const fromId = Number($('p2pFrom').value);
+  const toId = Number($('p2pTo').value);
+  const amt = Number($('p2pAmt').value || 0);
+  const date = $('p2pDate').value || DB.today();
+  const note = $('p2pNote').value.trim();
+  if (!fromId || !toId || fromId === toId) return alert('Alag-alag From Party aur To Party chunein!');
+  if (amt <= 0) return alert('Sahi Amount enter karein!');
+  const pFrom = DB.firmParties().find(p => p.id === fromId);
+  const pTo = DB.firmParties().find(p => p.id === toId);
+  if (!pFrom || !pTo) return alert('Party nahi mili');
+
+  // Reduce receivable from pFrom, increase receivable from pTo (journal transfer)
+  pFrom.bal = Number(pFrom.bal || 0) - amt;
+  pTo.bal = Number(pTo.bal || 0) + amt;
+  pFrom.lastDate = date;
+  pTo.lastDate = date;
+
+  DB.state.txns.push({
+    id: Date.now(),
+    firmId: DB.state.activeFirmId,
+    type: 'PartyTransfer',
+    date,
+    partyId: fromId,
+    partyName: `${pFrom.name} → ${pTo.name}`,
+    toPartyId: toId,
+    toPartyName: pTo.name,
+    total: amt,
+    mode: 'Transfer',
+    note: note || 'Party-to-Party Transfer'
+  });
+  DB.logAudit('PartyTransfer', `${pFrom.name} -> ${pTo.name}: ₹${amt}`);
+  UI.closeAll();
+  DB.save();
+  alert('Party-to-Party Transfer save ho gaya!');
+};
+
+Vouchers.calcCashInHand = function() {
+  let cash = 0;
+  DB.firmTxns().forEach(t => {
+    const mode = String(t.mode || '');
+    const isCash = mode === 'Cash' || !mode;
+    if (t.type === 'CashAdjust') {
+      cash += (t.adjType === 'reduce' ? -Number(t.total || 0) : Number(t.total || 0));
+    } else if (t.type === 'Payment-In' && isCash) {
+      cash += Number(t.total || 0);
+    } else if (t.type === 'Payment-Out' && isCash) {
+      cash -= Number(t.total || 0);
+    } else if (t.type === 'Expense' && isCash) {
+      cash -= Number(t.total || 0);
+    } else if (t.type === 'OtherIncome' && isCash) {
+      cash += Number(t.total || 0);
+    } else if (t.type === 'Sale' && isCash && Number(t.paid || 0) > 0) {
+      cash += Number(t.paid || 0);
+    } else if (t.type === 'Purchase' && isCash && Number(t.paid || 0) > 0) {
+      cash -= Number(t.paid || 0);
+    }
+  });
+  return cash;
+};
+
+Vouchers.openCashAdjust = function() {
+  const cur = this.calcCashInHand();
+  $('curCashHandVal').innerHTML = '&#8377; ' + DB.fmtNum(cur);
+  $('caType').value = 'add';
+  $('caAmt').value = '';
+  $('caDate').value = DB.today();
+  $('caNote').value = '';
+
+  const adjs = DB.firmTxns().filter(t => t.type === 'CashAdjust').slice().reverse();
+  $('cashAdjHistory').innerHTML = adjs.map(a => `
+    <div style="display:flex;justify-content:space-between;padding:6px 4px;border-bottom:1px solid #f1f5f9;font-size:12px">
+      <div><b>${a.adjType === 'reduce' ? 'Reduce (-)' : 'Add (+)'}</b> &bull; ${DB.fmtDate(a.date)}<br><span class="muted">${a.note || ''}</span></div>
+      <div style="font-weight:700" class="${a.adjType === 'reduce' ? 'red' : 'green'}">${a.adjType === 'reduce' ? '-' : '+'} &#8377;${DB.fmtNum(a.total)}</div>
+    </div>`).join('') || '<div class="muted" style="font-size:11.5px;padding:6px">Abhi koi manual cash adjustment nahi hai.</div>';
+  UI.openModal('cashAdjModal');
+};
+
+Vouchers.saveCashAdjust = function() {
+  const adjType = $('caType').value;
+  const amt = Number($('caAmt').value || 0);
+  const date = $('caDate').value || DB.today();
+  const note = $('caNote').value.trim();
+  if (amt <= 0) return alert('Sahi Amount enter karein!');
+  DB.state.txns.push({
+    id: Date.now(),
+    firmId: DB.state.activeFirmId,
+    type: 'CashAdjust',
+    adjType,
+    date,
+    partyName: adjType === 'reduce' ? 'Cash Reduced' : 'Cash Added',
+    total: amt,
+    mode: 'Cash',
+    note: note || 'Manual Cash Adjustment'
+  });
+  DB.logAudit('CashAdjust', `${adjType}: ₹${amt} (${note})`);
+  UI.closeAll();
+  DB.save();
+  alert('Cash Adjustment save ho gaya!');
+};

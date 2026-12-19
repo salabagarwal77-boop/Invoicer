@@ -543,7 +543,7 @@ const DB = {
       try {
         const handle = await window.showSaveFilePicker({
           suggestedName: fname,
-          types: [{ description: 'Vyapar JSON Backup', accept: { 'application/json': ['.json'] } }]
+          types: [{ description: 'EasyAccounting JSON Backup', accept: { 'application/json': ['.json'] } }]
         });
         const writable = await handle.createWritable();
         await writable.write(jsonStr);
@@ -559,7 +559,7 @@ const DB = {
     try {
       const file = new File([jsonStr], fname, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: fname, text: 'Offline Vyapar Backup' });
+        await navigator.share({ files: [file], title: fname, text: 'EasyAccounting Backup' });
         return;
       }
     } catch (e) {}
@@ -804,6 +804,17 @@ const DB = {
 
 const UI = {
   curTab: 'parties',
+  partySortAZ: false,
+  partyGrouping: false,
+  partyFilters: { recv: false, pay: false, groups: [] },
+
+  toggleDrwAcc(id) {
+    const el = $(id);
+    const arr = $('arr-' + id);
+    if (!el) return;
+    const isOpen = el.classList.toggle('open');
+    if (arr) arr.classList.toggle('open', isOpen);
+  },
 
   toggleDrawer() {
     $('drawer').classList.toggle('open');
@@ -813,7 +824,80 @@ const UI = {
   closeAll() {
     $('drawer').classList.remove('open');
     $('overlay').style.display = 'none';
+    const pm = $('partyMenuPop'); if (pm) pm.style.display = 'none';
     document.querySelectorAll('.modal').forEach(m => m.classList.remove('open'));
+  },
+
+  togglePartyMenu(e) {
+    if (e) e.stopPropagation();
+    const pm = $('partyMenuPop');
+    if (!pm) return;
+    const show = pm.style.display !== 'block';
+    pm.style.display = show ? 'block' : 'none';
+    if ($('chkPartySortAZ')) $('chkPartySortAZ').checked = this.partySortAZ;
+    if ($('chkPartyGrouping')) $('chkPartyGrouping').checked = this.partyGrouping;
+  },
+
+  togglePartySortAZ() {
+    this.partySortAZ = !this.partySortAZ;
+    if ($('chkPartySortAZ')) $('chkPartySortAZ').checked = this.partySortAZ;
+    $('partyMenuPop').style.display = 'none';
+    this.renderMain();
+  },
+
+  togglePartyGrouping() {
+    this.partyGrouping = !this.partyGrouping;
+    if ($('chkPartyGrouping')) $('chkPartyGrouping').checked = this.partyGrouping;
+    $('partyMenuPop').style.display = 'none';
+    this.renderMain();
+  },
+
+  openPartyFilterModal() {
+    const grps = DB.state.partyGroups || ['General'];
+    $('fpRecv').checked = !!this.partyFilters.recv;
+    $('fpPay').checked = !!this.partyFilters.pay;
+    $('fpGroupsBox').innerHTML = grps.map(g => `
+      <label class="fp-row">
+        <input type="checkbox" class="fp-grp-chk" value="${g}" ${this.partyFilters.groups.includes(g) ? 'checked' : ''}>
+        <span>${g}</span>
+      </label>`).join('');
+    this.openModal('partyFilterModal');
+  },
+
+  clearPartyFilters() {
+    this.partyFilters = { recv: false, pay: false, groups: [] };
+    this.closeAll();
+    this.renderMain();
+  },
+
+  applyPartyFilters() {
+    const groups = Array.from(document.querySelectorAll('.fp-grp-chk:checked')).map(x => x.value);
+    this.partyFilters = {
+      recv: $('fpRecv').checked,
+      pay: $('fpPay').checked,
+      groups
+    };
+    this.closeAll();
+    this.renderMain();
+  },
+
+  openBulkReminder() {
+    $('partyMenuPop').style.display = 'none';
+    const due = DB.firmParties().filter(p => p.bal > 0);
+    if (!due.length) return alert('Kisi bhi party ka payment baaki nahi hai!');
+    UI.openModal('utilModal');
+    if ($('utilPrintBtn')) $('utilPrintBtn').style.display = 'none';
+    $('utilTitle').textContent = `Payment Reminders (${due.length} Parties)`;
+    $('utilBody').innerHTML = due.sort((a,b)=>b.bal-a.bal).map(p => {
+      const f = DB.activeFirm();
+      const msg = encodeURIComponent(`Namaste ${p.name}, ${f ? f.name : ''} me aapka ₹${DB.fmtNum(p.bal)} balance pending hai. Kripya payment kar dein.`);
+      const ph = String(p.phone || '').replace(/\D/g, '');
+      const wa = ph ? `https://wa.me/${ph.length === 10 ? '91' + ph : ph}?text=${msg}` : '';
+      return `<div class="row-item" style="margin:6px 0">
+        <div><div class="row-title">${p.name}</div><div class="row-sub">${p.phone || 'No Phone'} &bull; Due: ₹${DB.fmtNum(p.bal)}</div></div>
+        <div>${wa ? `<a href="${wa}" target="_blank" class="btn-pill-blue" style="text-decoration:none;background:#16a34a;color:#fff;padding:6px 10px">WhatsApp</a>` : '<span class="muted" style="font-size:11px">No No.</span>'}</div>
+      </div>`;
+    }).join('');
   },
 
   openModal(id) {
@@ -827,17 +911,27 @@ const UI = {
     document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
     $('tab-' + tab).classList.add('active');
     const fSel = $('filterSel');
+    const pfBtn = $('partyFilterBtn');
+    const pmBtn = $('partyMoreBtn');
     if (tab === 'parties') {
       $('searchBox').placeholder = 'SEARCH PARTY...';
       $('addMainBtn').textContent = '+ New Party';
-      fSel.innerHTML = `<option value="all">All</option><option value="get">You'll Get</option><option value="give">You'll Give</option>`;
+      fSel.style.display = 'none';
+      if (pfBtn) pfBtn.style.display = 'inline-flex';
+      if (pmBtn) pmBtn.style.display = 'inline-block';
     } else if (tab === 'txns') {
       $('searchBox').placeholder = 'SEARCH BILL / PARTY...';
       $('addMainBtn').textContent = '+ Add Sale';
-      fSel.innerHTML = `<option value="all">All</option><option value="Sale">Sale</option><option value="Purchase">Purchase</option><option value="SaleOrder">Sale Order</option><option value="PurchaseOrder">Purch Order</option><option value="Estimate">Estimate</option><option value="Proforma">Proforma</option><option value="SaleReturn">Sale Ret</option><option value="Payment-In">Pay-In</option><option value="Payment-Out">Pay-Out</option><option value="Expense">Expense</option>`;
+      fSel.style.display = 'inline-block';
+      if (pfBtn) pfBtn.style.display = 'none';
+      if (pmBtn) pmBtn.style.display = 'none';
+      fSel.innerHTML = `<option value="all">All</option><option value="Sale">Sale</option><option value="Purchase">Purchase</option><option value="SaleOrder">Sale Order</option><option value="PurchaseOrder">Purch Order</option><option value="Estimate">Estimate</option><option value="Proforma">Proforma</option><option value="SaleReturn">Sale Ret</option><option value="Payment-In">Pay-In</option><option value="Payment-Out">Pay-Out</option><option value="Expense">Expense</option><option value="PartyTransfer">Party Transfer</option><option value="CashAdjust">Cash Adjust</option>`;
     } else {
       $('searchBox').placeholder = 'SEARCH ITEM / CODE...';
       $('addMainBtn').textContent = '+ New Item';
+      fSel.style.display = 'inline-block';
+      if (pfBtn) pfBtn.style.display = 'none';
+      if (pmBtn) pmBtn.style.display = 'none';
       fSel.innerHTML = `<option value="all">All</option><option value="low">Low Stock</option><option value="exp">Near Expiry</option>`;
     }
     this.renderMain();
@@ -899,13 +993,39 @@ const UI = {
     }
 
     if (this.curTab === 'parties') {
-      const list = parties.filter(p => {
-        const m = p.name.toLowerCase().includes(q) || (p.phone || '').includes(q);
-        if (flt === 'get') return m && p.bal > 0;
-        if (flt === 'give') return m && p.bal < 0;
-        return m;
+      const pf = this.partyFilters || { recv: false, pay: false, groups: [] };
+      const hasActiveFlt = pf.recv || pf.pay || (pf.groups && pf.groups.length > 0);
+      if ($('partyFilterBtn')) $('partyFilterBtn').classList.toggle('active', hasActiveFlt);
+
+      // Compute latest transaction timestamp/date per party
+      const lastMap = {};
+      txns.forEach(t => {
+        const dt = (t.date || '') + '_' + String(t.id || 0).padStart(14, '0');
+        if (t.partyId && (!lastMap[t.partyId] || dt > lastMap[t.partyId])) lastMap[t.partyId] = dt;
+        if (t.toPartyId && (!lastMap[t.toPartyId] || dt > lastMap[t.toPartyId])) lastMap[t.toPartyId] = dt;
       });
-      $('mainList').innerHTML = list.map(p => `
+
+      let list = parties.filter(p => {
+        const m = p.name.toLowerCase().includes(q) || (p.phone || '').includes(q) || (p.group || '').toLowerCase().includes(q);
+        if (!m) return false;
+        if (pf.recv && !pf.pay && !(p.bal > 0)) return false;
+        if (pf.pay && !pf.recv && !(p.bal < 0)) return false;
+        if (pf.groups && pf.groups.length && !pf.groups.includes(p.group || 'General')) return false;
+        return true;
+      });
+
+      if (this.partySortAZ) {
+        list.sort((a, b) => a.name.localeCompare(b.name));
+      } else {
+        // Default: Latest Entry First
+        list.sort((a, b) => {
+          const ka = lastMap[a.id] || ((a.lastDate || '') + '_00000000000000');
+          const kb = lastMap[b.id] || ((b.lastDate || '') + '_00000000000000');
+          return kb.localeCompare(ka);
+        });
+      }
+
+      const renderPartyRow = p => `
         <div class="row-item" onclick="Inventory.showPartyLedger(${p.id})">
           <div>
             <div class="row-title" style="text-transform:uppercase">${p.name}</div>
@@ -915,7 +1035,23 @@ const UI = {
             <div class="row-amt ${p.bal > 0 ? 'green' : (p.bal < 0 ? 'orange' : '')}">&#8377; ${DB.fmtNum(Math.abs(p.bal))}</div>
             <div class="row-tag ${p.bal > 0 ? 'green' : (p.bal < 0 ? 'orange' : 'muted')}">${p.bal === 0 ? 'Settled' : (p.bal > 0 ? "You'll Get" : "You'll Give")}</div>
           </div>
-        </div>`).join('') || `<div class="empty-box">Koi Party nahi mili. <b>+ New Party</b> par tap karke add karein.</div>`;
+        </div>`;
+
+      if (this.partyGrouping && list.length) {
+        const grouped = {};
+        list.forEach(p => {
+          const g = p.group || 'General';
+          if (!grouped[g]) grouped[g] = [];
+          grouped[g].push(p);
+        });
+        $('mainList').innerHTML = Object.keys(grouped).sort().map(g => {
+          const gTot = grouped[g].reduce((s, p) => s + Number(p.bal || 0), 0);
+          return `<div class="grp-hdr-row"><span>${g} (${grouped[g].length})</span><span class="${gTot >= 0 ? 'green' : 'orange'}">&#8377; ${DB.fmtNum(Math.abs(gTot))} ${gTot >= 0 ? 'Get' : 'Give'}</span></div>` +
+            grouped[g].map(renderPartyRow).join('');
+        }).join('');
+      } else {
+        $('mainList').innerHTML = list.map(renderPartyRow).join('') || `<div class="empty-box">Koi Party nahi mili. <b>+ New Party</b> par tap karke add karein.</div>`;
+      }
     } else if (this.curTab === 'items') {
       const list = items.filter(i => {
         const m = i.name.toLowerCase().includes(q) || (i.hsn || '').includes(q) || (i.code || '').toLowerCase().includes(q);

@@ -81,7 +81,7 @@ body{background:var(--bg);color:var(--text);padding-bottom:86px;overflow-x:hidde
 .q-btn{background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:10px 6px;font-size:11.5px;font-weight:600;color:var(--text);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
 .q-btn span{font-size:18px}
 
-/* VYAPAR BILLED ITEMS CARDS */
+/* BILLED ITEMS CARDS */
 .billed-bar{background:#93c5fd;color:#1e3a8a;padding:7px 10px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;margin-bottom:8px}
 .billed-cards-wrap{margin-bottom:8px}
 .b-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;margin-bottom:7px}
@@ -151,7 +151,7 @@ body{background:var(--bg);color:var(--text);padding-bottom:86px;overflow-x:hidde
 }
 
 
-/* === v24 Native Vyapar-Style UI Polish === */
+/* === v24 Native EasyAccounting UI Polish === */
 :root {
   --card-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
   --tap-bg: #f1f5f9;
@@ -208,4 +208,57 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+}
+
+
+/* === v31 Collapsible Drawer & Party Controls === */
+.drw-acc-hdr {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:11px 16px; font-size:13.5px; font-weight:600; color:#1f2937;
+  cursor:pointer; border-bottom:1px solid #f1f5f9; background:#fff;
+}
+.drw-acc-hdr:active { background:#f8fafc; }
+.drw-acc-arrow { font-size:15px; color:#64748b; transition:transform .18s ease; }
+.drw-acc-arrow.open { transform:rotate(180deg); }
+.drw-acc-body { display:none; background:#f8fafc; border-bottom:1px solid #e2e8f0; }
+.drw-acc-body.open { display:block; }
+.drw-sub-item {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:10px 16px 10px 30px; font-size:13px; color:#334155; cursor:pointer;
+  border-bottom:1px solid #f1f5f9;
+}
+.drw-sub-item:active { background:#e2e8f0; }
+.drw-plus-circle {
+  width:22px; height:22px; border-radius:50%; border:1.5px solid #94a3b8;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:14px; font-weight:700; color:#475569; line-height:1;
+}
+.icon-filter-btn {
+  border:1px solid var(--border); background:#fff; color:#334155;
+  border-radius:8px; width:34px; height:34px; font-size:15px; cursor:pointer;
+  align-items:center; justify-content:center; flex-shrink:0;
+}
+.icon-filter-btn.active { border-color:#e11d48; color:#e11d48; background:#fff1f2; }
+.party-menu-pop {
+  position:fixed; right:12px; top:195px; width:215px; background:#fff;
+  border-radius:12px; box-shadow:0 8px 28px rgba(15,23,42,.18);
+  border:1px solid #e2e8f0; z-index:999; overflow:hidden;
+}
+.pm-item {
+  padding:12px 14px; font-size:13.5px; font-weight:600; color:#1e293b;
+  display:flex; justify-content:space-between; align-items:center; cursor:pointer;
+  border-bottom:1px solid #f1f5f9;
+}
+.pm-item:last-child { border-bottom:none; }
+.pm-item:active { background:#f1f5f9; }
+.fp-row {
+  display:flex; align-items:center; gap:10px; padding:9px 4px;
+  font-size:14px; color:#1e293b; cursor:pointer;
+}
+.fp-row input { width:18px; height:18px; accent-color:#2563eb; }
+.grp-hdr-row {
+  background:#e2e8f0; color:#1e293b; font-size:12px; font-weight:800;
+  padding:7px 14px; margin:8px 8px 2px; border-radius:8px;
+  display:flex; justify-content:space-between; align-items:center;
+  text-transform:uppercase; letter-spacing:0.3px;
 }
