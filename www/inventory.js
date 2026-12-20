@@ -123,6 +123,10 @@ const Inventory = {
   },
 
   showPartyLedger(pid) {
+    if (typeof UI !== 'undefined' && typeof UI.openPartyDetails === 'function') {
+      UI.openPartyDetails(pid);
+      return;
+    }
     const p = DB.firmParties().find(x => x.id === pid);
     if (!p) return;
     const txns = DB.firmTxns().filter(t => t.partyId === pid).slice().reverse();
@@ -339,6 +343,10 @@ const Inventory = {
   },
 
   showItemDetails(iid) {
+    if (typeof UI !== 'undefined' && typeof UI.openItemDetails === 'function') {
+      UI.openItemDetails(iid);
+      return;
+    }
     const it = DB.firmItems().find(x => x.id === iid);
     if (!it) return;
     const logs = [];

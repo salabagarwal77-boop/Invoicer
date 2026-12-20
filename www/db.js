@@ -1199,7 +1199,7 @@ UI.renderPartyDetails = function(pid, q = '') {
           </div>
         </div>
         <div class="pd-hdr-right">
-          <button class="pd-icon-btn" title="Edit Party" onclick="Company.openEditParty ? Company.openEditParty(${pid}) : EA_Toast('Edit option Company menu me hai','info')">&#9998;</button>
+          <button class="pd-icon-btn" title="Edit Party" onclick="UI.closePartyDetails(); Inventory.openPartyForm(${pid})">&#9998;</button>
           <button class="pd-icon-btn" title="Statement" onclick="UI.closePartyDetails(); Reports.open('partystmt'); setTimeout(()=>{ if($('psPartySel')) { $('psPartySel').value='${pid}'; Reports.buildPartyStmt(); } }, 120);">&#8942;</button>
         </div>
       </div>
@@ -1294,19 +1294,15 @@ UI.openPartyMoreSheet = function(pid) {
 
 UI.partyQuickTxn = function(pid, type) {
   UI.closePartyDetails();
+  if (typeof Vouchers.openForm === 'function') {
+    Vouchers.openForm(type, pid);
+    return;
+  }
   if (type === 'Payment-In' || type === 'Payment-Out') {
     if (typeof Vouchers.openPayment === 'function') {
       Vouchers.openPayment(type);
       setTimeout(() => {
         const sel = $('payParty');
-        if (sel) { sel.value = String(pid); }
-      }, 80);
-    }
-  } else {
-    if (typeof Vouchers.openTxn === 'function') {
-      Vouchers.openTxn(type);
-      setTimeout(() => {
-        const sel = $('txnParty') || $('vParty');
         if (sel) { sel.value = String(pid); }
       }, 80);
     }
@@ -1325,4 +1321,218 @@ UI.sharePartyMsg = function(pid, mode) {
   } else {
     EA_Toast('Reminder ready hai');
   }
+};
+
+
+/* =========================================================
+   EasyAccounting v37 — Unified Full-Screen Drawer System
+   (Items, Bank/Cash, Invoice/Voucher, BOM/Production)
+   ========================================================= */
+UI._openFullDrawer = function(id, html) {
+  let modal = document.getElementById(id);
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = id;
+    modal.className = 'modal pd-full-modal';
+    document.body.appendChild(modal);
+  }
+  modal.innerHTML = html;
+  modal.classList.add('open');
+};
+
+UI._closeFullDrawer = function(id) {
+  const modal = document.getElementById(id);
+  if (modal) modal.classList.remove('open');
+};
+
+/* --- 1. ITEM DETAILS DRAWER --- */
+UI.openItemDetails = function(iid, q = '') {
+  const it = DB.firmItems().find(x => x.id === iid);
+  if (!it) return;
+  const stock = Number(it.stock || 0);
+  const saleP = Number(it.salePrice || it.price || 0);
+  const purP = Number(it.purPrice || it.cost || 0);
+  const val = stock * (purP || saleP);
+  const query = (q || '').trim().toLowerCase();
+  const txns = DB.firmTxns()
+    .filter(t => Array.isArray(t.items) && t.items.some(li => String(li.itemId || li.id) === String(iid)))
+    .filter(t => !query || `${t.type} ${t.no || ''} ${t.partyName || ''} ${t.date || ''}`.toLowerCase().includes(query))
+    .slice()
+    .reverse();
+
+  UI._openFullDrawer('itemDetailsModalV37', `
+    <div class="pd-screen">
+      <div class="pd-hdr">
+        <div class="pd-hdr-left">
+          <button class="pd-icon-btn" onclick="UI._closeFullDrawer('itemDetailsModalV37')">&#8592;</button>
+          <div class="pd-title">Item Details</div>
+        </div>
+        <div class="pd-hdr-right">
+          <button class="pd-icon-btn" title="Edit Item" onclick="UI._closeFullDrawer('itemDetailsModalV37'); Inventory.openItemForm(${iid});">&#9998;</button>
+          <button class="pd-icon-btn" title="Delete Item" onclick="UI._closeFullDrawer('itemDetailsModalV37'); Inventory.deleteItem(${iid});">&#128465;</button>
+        </div>
+      </div>
+      <div class="pd-body">
+        <div class="pd-summary-card">
+          <div class="pd-sum-top">
+            <div>
+              <div class="pd-name">${it.name}</div>
+              <div class="pd-phone">${it.unit || 'Pcs'} &bull; ${it.category || 'General'} ${it.hsn ? '&bull; HSN: ' + it.hsn : ''}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="pd-bal ${stock > 0 ? 'pd-green' : 'pd-red'}">Stock: ${DB.fmtNum(stock)}</div>
+              <div class="pd-credit">Value: &#8377; ${DB.fmtNum(val)}</div>
+            </div>
+          </div>
+          <div class="pd-sum-actions">
+            <div class="pd-action-link" style="color:#0f172a">Sale: <b>&#8377; ${DB.fmtNum(saleP)}</b></div>
+            <div class="pd-vdiv"></div>
+            <div class="pd-action-link" style="color:#0f172a">Purchase: <b>&#8377; ${DB.fmtNum(purP)}</b></div>
+          </div>
+        </div>
+
+        <div class="pd-search-wrap">
+          <span class="pd-search-ico">&#128269;</span>
+          <input class="pd-search-inp" placeholder="Search Item Transactions" value="${q.replace(/"/g, '&quot;')}" oninput="UI.openItemDetails(${iid}, this.value)">
+        </div>
+
+        <div class="pd-txn-list">
+          ${txns.map(t => {
+            const li = t.items.find(x => String(x.itemId || x.id) === String(iid)) || {};
+            return `
+              <div class="pd-txn-card" onclick="UI._closeFullDrawer('itemDetailsModalV37'); Vouchers.viewInvoice(${t.id});">
+                <div class="pd-txn-top">
+                  <b>${t.type} ${t.partyName ? '&bull; ' + t.partyName : ''}</b>
+                  <span class="pd-txn-meta">${t.no ? '#' + t.no + ' &bull; ' : ''}${DB.fmtDate(t.date)}</span>
+                </div>
+                <div class="pd-txn-bot">
+                  <div class="pd-amt-col">
+                    <span class="pd-lbl">Qty</span>
+                    <b class="num">${DB.fmtNum(li.qty || 0)} ${it.unit || ''}</b>
+                  </div>
+                  <div class="pd-amt-col">
+                    <span class="pd-lbl">Rate</span>
+                    <b class="num">&#8377; ${DB.fmtNum(li.rate || li.price || 0)}</b>
+                  </div>
+                  <div class="pd-amt-col" style="text-align:right">
+                    <span class="pd-lbl">Amount</span>
+                    <b class="num">&#8377; ${DB.fmtNum(li.amt || li.total || 0)}</b>
+                  </div>
+                </div>
+              </div>`;
+          }).join('') || '<div class="pd-empty">Is item ki abhi koi entry nahi hai.</div>'}
+        </div>
+      </div>
+
+      <div class="pd-bottom-bar">
+        <button class="pd-btn-blue" onclick="UI._closeFullDrawer('itemDetailsModalV37'); Vouchers.openForm('Purchase');">+ Purchase</button>
+        <button class="pd-btn-plus" onclick="UI._closeFullDrawer('itemDetailsModalV37'); if(typeof Manufacturing!=='undefined' && Manufacturing.openProduceModal) Manufacturing.openProduceModal(); else Inventory.openItemForm(${iid});">&#9881;</button>
+        <button class="pd-btn-red" onclick="UI._closeFullDrawer('itemDetailsModalV37'); Vouchers.openForm('Sale');">+ Sale</button>
+      </div>
+    </div>
+  `);
+};
+
+/* --- 2. BANK / CASH ACCOUNT DRAWER --- */
+UI.openBankDetails = function(bankId, q = '') {
+  const b = (DB.firmBanks() || []).find(x => String(x.id) === String(bankId));
+  if (!b) return;
+  const bal = Number(b.bal || b.opening || 0);
+  const query = (q || '').trim().toLowerCase();
+  const txns = (DB.firmTxns() || [])
+    .filter(t => String(t.bankId || '') === String(bankId) || String(t.toBankId || '') === String(bankId))
+    .filter(t => !query || `${t.type} ${t.partyName || ''} ${t.note || ''} ${t.date || ''}`.toLowerCase().includes(query))
+    .slice()
+    .reverse();
+
+  UI._openFullDrawer('bankDetailsModalV37', `
+    <div class="pd-screen">
+      <div class="pd-hdr">
+        <div class="pd-hdr-left">
+          <button class="pd-icon-btn" onclick="UI._closeFullDrawer('bankDetailsModalV37')">&#8592;</button>
+          <div class="pd-title">${b.name || 'Bank Account'}</div>
+        </div>
+        <div class="pd-hdr-right">
+          <button class="pd-icon-btn" title="Edit Opening" onclick="UI._closeFullDrawer('bankDetailsModalV37'); if(Reports.editBankOpening) Reports.editBankOpening(${b.id});">&#9998;</button>
+        </div>
+      </div>
+      <div class="pd-body">
+        <div class="pd-summary-card">
+          <div class="pd-sum-top">
+            <div>
+              <div class="pd-name">${b.name || 'Account'}</div>
+              <div class="pd-phone">${b.accNo ? 'A/c: ' + b.accNo : 'Bank / Cash Account'}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="pd-bal ${bal >= 0 ? 'pd-green' : 'pd-red'}">&#8377; ${DB.fmtNum(Math.abs(bal))}</div>
+              <div class="pd-credit">Opening: &#8377; ${DB.fmtNum(b.opening || 0)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="pd-search-wrap">
+          <span class="pd-search-ico">&#128269;</span>
+          <input class="pd-search-inp" placeholder="Search Account Entries" value="${q.replace(/"/g, '&quot;')}" oninput="UI.openBankDetails('${bankId}', this.value)">
+        </div>
+
+        <div class="pd-txn-list">
+          ${txns.map(t => `
+            <div class="pd-txn-card" onclick="UI._closeFullDrawer('bankDetailsModalV37'); if(Vouchers.openBankTxnEditor) Vouchers.openBankTxnEditor(${t.id});">
+              <div class="pd-txn-top">
+                <b>${t.type} ${t.partyName ? '&bull; ' + t.partyName : ''}</b>
+                <span class="pd-txn-meta">${DB.fmtDate(t.date)}</span>
+              </div>
+              <div class="pd-txn-bot">
+                <div class="pd-amt-col"><span class="pd-lbl">${t.note || 'Entry'}</span></div>
+                <b class="num">&#8377; ${DB.fmtNum(t.total || 0)}</b>
+              </div>
+            </div>
+          `).join('') || '<div class="pd-empty">Is account me abhi koi entry nahi hai.</div>'}
+        </div>
+      </div>
+
+      <div class="pd-bottom-bar">
+        <button class="pd-btn-blue" onclick="UI._closeFullDrawer('bankDetailsModalV37'); Vouchers.openForm('Payment-In');">+ Deposit</button>
+        <button class="pd-btn-plus" onclick="UI._closeFullDrawer('bankDetailsModalV37'); if(Reports.renderCashBank) Reports.renderCashBank();">&#8644;</button>
+        <button class="pd-btn-red" onclick="UI._closeFullDrawer('bankDetailsModalV37'); Vouchers.openForm('Payment-Out');">+ Withdraw</button>
+      </div>
+    </div>
+  `);
+};
+
+/* --- 3. BOM / PRODUCTION DRAWER --- */
+UI.openBomDetails = function(bomId) {
+  const b = (DB.firmBoms() || []).find(x => String(x.id) === String(bomId));
+  if (!b) return;
+  const mats = b.materials || b.items || [];
+  UI._openFullDrawer('bomDetailsModalV37', `
+    <div class="pd-screen">
+      <div class="pd-hdr">
+        <div class="pd-hdr-left">
+          <button class="pd-icon-btn" onclick="UI._closeFullDrawer('bomDetailsModalV37')">&#8592;</button>
+          <div class="pd-title">BOM / Production</div>
+        </div>
+        <div class="pd-hdr-right">
+          <button class="pd-icon-btn" title="Edit BOM" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openBomForm(${b.id});">&#9998;</button>
+        </div>
+      </div>
+      <div class="pd-body">
+        <div class="pd-summary-card">
+          <div class="pd-name">${b.name || b.fgName || 'Finished Good'}</div>
+          <div class="pd-phone">Output Qty: ${DB.fmtNum(b.qty || b.outputQty || 1)}</div>
+        </div>
+        <div class="pd-txn-list">
+          ${mats.map(m => `
+            <div class="pd-txn-card">
+              <div class="pd-txn-top"><b>${m.name || 'Raw Material'}</b><span class="num">${DB.fmtNum(m.qty || 0)} ${m.unit || ''}</span></div>
+            </div>
+          `).join('') || '<div class="pd-empty">No raw materials listed.</div>'}
+        </div>
+      </div>
+      <div class="pd-bottom-bar">
+        <button class="pd-btn-blue" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openBomForm(${b.id});">Edit BOM</button>
+        <button class="pd-btn-red" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openProduceModal(${b.id});">+ Produce</button>
+      </div>
+    </div>
+  `);
 };

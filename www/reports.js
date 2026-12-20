@@ -914,11 +914,11 @@ const Reports = {
         <button class="btn-pill-blue" onclick="Reports.addBank()">+ Add</button>
       </div>
       ${banks.map(b => `
-        <div class="row-item">
+        <div class="row-item" style="cursor:pointer" onclick="UI.openBankDetails(${b.id})">
           <div><b>${b.name}</b><div class="row-sub">A/C: ${b.ac || '-'} &bull; Opening: &#8377;${DB.fmtNum(b.opening || 0)}</div></div>
           <div style="text-align:right">
             <div class="row-amt green">&#8377;${DB.fmtNum(cb.bankMap[b.id] || 0)}</div>
-            <button class="btn-pill-blue" style="font-size:10px;padding:2px 8px;margin-top:3px" onclick="Reports.editBankOpening(${b.id})">Edit Opening</button>
+            <button class="btn-pill-blue" style="font-size:10px;padding:2px 8px;margin-top:3px" onclick="event.stopPropagation(); Reports.editBankOpening(${b.id})">Edit Opening</button>
           </div>
         </div>`).join('')}
 
