@@ -1141,3 +1141,188 @@ const UI = {
     }
   }
 };
+
+
+/* =========================================================
+   EasyAccounting v35 — Toast Notifications + Party Details View
+   ========================================================= */
+window.EA_Toast = function(msg, type = 'success') {
+  let t = document.getElementById('eaToastV35');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'eaToastV35';
+    document.body.appendChild(t);
+  }
+  t.className = 'ea-toast ea-toast-' + type + ' show';
+  t.textContent = msg;
+  clearTimeout(window._eaToastV35Timer);
+  window._eaToastV35Timer = setTimeout(() => { t.classList.remove('show'); }, 2400);
+};
+
+UI.openPartyDetails = function(pid) {
+  const p = DB.firmParties().find(x => x.id === pid);
+  if (!p) return;
+  UI._curPartyId = pid;
+  let modal = document.getElementById('partyDetailsModalV35');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'partyDetailsModalV35';
+    modal.className = 'modal pd-full-modal';
+    document.body.appendChild(modal);
+  }
+  modal.classList.add('open');
+  UI.renderPartyDetails(pid, '');
+};
+
+UI.renderPartyDetails = function(pid, q = '') {
+  const modal = document.getElementById('partyDetailsModalV35');
+  if (!modal) return;
+  const p = DB.firmParties().find(x => x.id === pid);
+  if (!p) return;
+  const f = DB.activeFirm() || {};
+  const bal = Number(p.bal || 0);
+  const isRecv = bal >= 0;
+  const query = (q || '').trim().toLowerCase();
+  const txns = DB.firmTxns()
+    .filter(t => t.partyId === pid || t.toPartyId === pid)
+    .filter(t => !query || `${t.type} ${t.no || ''} ${t.date || ''} ${t.note || ''}`.toLowerCase().includes(query))
+    .slice()
+    .reverse();
+
+  modal.innerHTML = `
+    <div class="pd-screen">
+      <div class="pd-hdr">
+        <div class="pd-hdr-left">
+          <button class="pd-icon-btn" onclick="UI.closePartyDetails()">&#8592;</button>
+          <div>
+            <div class="pd-title">Party Details</div>
+          </div>
+        </div>
+        <div class="pd-hdr-right">
+          <button class="pd-icon-btn" title="Edit Party" onclick="Company.openEditParty ? Company.openEditParty(${pid}) : EA_Toast('Edit option Company menu me hai','info')">&#9998;</button>
+          <button class="pd-icon-btn" title="Statement" onclick="UI.closePartyDetails(); Reports.open('partystmt'); setTimeout(()=>{ if($('psPartySel')) { $('psPartySel').value='${pid}'; Reports.buildPartyStmt(); } }, 120);">&#8942;</button>
+        </div>
+      </div>
+
+      <div class="pd-body">
+        <div class="pd-summary-card">
+          <div class="pd-sum-top">
+            <div>
+              <div class="pd-name">${p.name}</div>
+              <div class="pd-phone">${p.phone ? p.phone : 'Add Phone in Edit'}</div>
+            </div>
+            <div style="text-align:right">
+              <div class="pd-bal ${isRecv ? 'pd-green' : 'pd-red'}">${isRecv ? '&#8601; Receivable' : '&#8599; Payable'}: &#8377; ${DB.fmtNum(Math.abs(bal))}</div>
+              <div class="pd-credit">${p.creditLimit ? 'Limit: &#8377;' + DB.fmtNum(p.creditLimit) : 'No Credit Limit Set'}</div>
+            </div>
+          </div>
+          <div class="pd-sum-actions">
+            <button class="pd-action-link" onclick="UI.sharePartyMsg(${pid}, 'reminder')">&#128276; Send Reminder</button>
+            <div class="pd-vdiv"></div>
+            <button class="pd-action-link" onclick="UI.closePartyDetails(); Reports.open('partystmt'); setTimeout(()=>{ if($('psPartySel')) { $('psPartySel').value='${pid}'; Reports.buildPartyStmt(); } }, 120);">&#128196; Send Statement</button>
+          </div>
+        </div>
+
+        <div class="pd-search-wrap">
+          <span class="pd-search-ico">&#128269;</span>
+          <input class="pd-search-inp" placeholder="Search Transactions" value="${q.replace(/"/g, '&quot;')}" oninput="UI.renderPartyDetails(${pid}, this.value)">
+        </div>
+
+        <div class="pd-txn-list">
+          ${txns.map(t => {
+            const due = t.balDue !== undefined ? Number(t.balDue) : (t.payStatus === 'credit' ? Number(t.total || 0) : 0);
+            const subLbl = t.type === 'Payment-In' || t.type === 'Payment-Out' ? 'Unused' : 'Balance';
+            return `
+              <div class="pd-txn-card" onclick="${t.items ? `Vouchers.viewInvoice(${t.id})` : `Vouchers.editAnyTxn(${t.id})`}">
+                <div class="pd-txn-top">
+                  <b>${t.type}</b>
+                  <span class="pd-txn-meta">${t.no ? '#' + t.no + ' &bull; ' : ''}${DB.fmtDate(t.date)}</span>
+                </div>
+                <div class="pd-txn-bot">
+                  <div class="pd-amt-col">
+                    <span class="pd-lbl">Total</span>
+                    <b class="num">&#8377; ${DB.fmtNum(t.total || 0)}</b>
+                  </div>
+                  <div class="pd-amt-col">
+                    <span class="pd-lbl">${subLbl}</span>
+                    <b class="num">&#8377; ${DB.fmtNum(due || (t.type.includes('Payment') ? t.total : 0))}</b>
+                  </div>
+                  <div class="pd-card-icons">
+                    <span>&#128424;</span>
+                    <span>&#10148;</span>
+                    <span>&#8942;</span>
+                  </div>
+                </div>
+              </div>`;
+          }).join('') || '<div class="pd-empty">Is party ki abhi koi entry nahi hai.</div>'}
+        </div>
+      </div>
+
+      <div class="pd-bottom-bar">
+        <button class="pd-btn-blue" onclick="UI.partyQuickTxn(${pid}, 'Payment-In')">Take Payment</button>
+        <button class="pd-btn-plus" onclick="UI.openPartyMoreSheet(${pid})">+</button>
+        <button class="pd-btn-red" onclick="UI.partyQuickTxn(${pid}, 'Sale')">Add Sale</button>
+      </div>
+
+      <div class="pd-more-sheet" id="pdMoreSheet">
+        <div class="pd-sheet-card">
+          <div class="pd-sheet-hdr">
+            <b>More Entries for ${p.name}</b>
+            <button onclick="document.getElementById('pdMoreSheet').classList.remove('open')">&times;</button>
+          </div>
+          <div class="pd-sheet-grid">
+            <button onclick="UI.partyQuickTxn(${pid}, 'Payment-Out')">&#8599; Payment-Out</button>
+            <button onclick="UI.partyQuickTxn(${pid}, 'Purchase')">&#128722; Purchase</button>
+            <button onclick="UI.partyQuickTxn(${pid}, 'SaleReturn')">&#8617; Sale Return</button>
+            <button onclick="UI.partyQuickTxn(${pid}, 'PurchaseReturn')">&#8618; Purchase Return</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+};
+
+UI.closePartyDetails = function() {
+  const modal = document.getElementById('partyDetailsModalV35');
+  if (modal) modal.classList.remove('open');
+};
+
+UI.openPartyMoreSheet = function(pid) {
+  const sh = document.getElementById('pdMoreSheet');
+  if (sh) sh.classList.add('open');
+};
+
+UI.partyQuickTxn = function(pid, type) {
+  UI.closePartyDetails();
+  if (type === 'Payment-In' || type === 'Payment-Out') {
+    if (typeof Vouchers.openPayment === 'function') {
+      Vouchers.openPayment(type);
+      setTimeout(() => {
+        const sel = $('payParty');
+        if (sel) { sel.value = String(pid); }
+      }, 80);
+    }
+  } else {
+    if (typeof Vouchers.openTxn === 'function') {
+      Vouchers.openTxn(type);
+      setTimeout(() => {
+        const sel = $('txnParty') || $('vParty');
+        if (sel) { sel.value = String(pid); }
+      }, 80);
+    }
+  }
+};
+
+UI.sharePartyMsg = function(pid, mode) {
+  const p = DB.firmParties().find(x => x.id === pid);
+  const f = DB.activeFirm() || {};
+  if (!p) return;
+  const msg = `Dear ${p.name},\nYour balance with *${f.name || 'Us'}* is Rs.${DB.fmtNum(Math.abs(p.bal || 0))} (${(p.bal||0)>=0?'Receivable':'Payable'}).\nPlease arrange payment at your earliest convenience. Thank you!`;
+  if (navigator.share) {
+    navigator.share({ title: 'Payment Reminder', text: msg }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(msg).then(() => EA_Toast('Reminder copied to clipboard!'));
+  } else {
+    EA_Toast('Reminder ready hai');
+  }
+};
