@@ -137,21 +137,68 @@ const DB = {
       if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform()) return;
       const App = cap.Plugins && cap.Plugins.App;
       if (!App || typeof App.addListener !== 'function') return;
-      App.addListener('backButton', () => {
-        const openModals = Array.from(document.querySelectorAll('.modal.open'));
+      // Smart Back Button: close ONLY top-most modal/drawer, else go home tab, else double-tap to exit
+      window._lastBackPress = 0;
+      const showExitToast = (msg) => {
+        let t = document.getElementById('eaExitToast');
+        if (!t) {
+          t = document.createElement('div');
+          t.id = 'eaExitToast';
+          t.style.cssText = 'position:fixed;bottom:78px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 8px 24px rgba(15,23,42,.28);opacity:0;transition:opacity .2s ease;pointer-events:none;white-space:nowrap;';
+          document.body.appendChild(t);
+        }
+        t.textContent = msg;
+        t.style.opacity = '1';
+        clearTimeout(window._eaToastTimer);
+        window._eaToastTimer = setTimeout(() => { t.style.opacity = '0'; }, 2000);
+      };
+      const handleAppBack = () => {
         const drawer = $('drawer');
-        if (openModals.length > 0 || (drawer && drawer.classList.contains('open'))) {
-          UI.closeAll();
-          return;
+        if (drawer && drawer.classList.contains('open')) {
+          if (typeof UI.closeAll === 'function') UI.closeAll();
+          else drawer.classList.remove('open');
+          return true;
+        }
+        const openModals = Array.from(document.querySelectorAll('.modal.open'));
+        if (openModals.length > 0) {
+          const topModal = openModals[openModals.length - 1];
+          topModal.classList.remove('open');
+          if (typeof UI.closeModal === 'function' && topModal.id) {
+            try { UI.closeModal(topModal.id); } catch (e) {}
+          }
+          // If no modal left, clean backdrop if present
+          const remaining = document.querySelectorAll('.modal.open').length;
+          if (remaining === 0) {
+            const ov = $('overlay');
+            if (ov) ov.classList.remove('show', 'open');
+          }
+          return true;
         }
         if (UI.curTab && UI.curTab !== 'parties') {
           UI.goTab('parties');
-          return;
+          return true;
         }
-        if (typeof App.exitApp === 'function') {
-          App.exitApp();
+        const now = Date.now();
+        if (now - window._lastBackPress < 2200) {
+          if (typeof App.exitApp === 'function') App.exitApp();
+          return true;
         }
-      });
+        window._lastBackPress = now;
+        showExitToast('App band karne ke liye dobara Back dabayein');
+        return true;
+      };
+      App.addListener('backButton', handleAppBack);
+      // Fallback for WebView history swipe-back
+      if (!window._eaPopBound) {
+        window._eaPopBound = true;
+        try { history.pushState({ ea: 1 }, ''); } catch (e) {}
+        window.addEventListener('popstate', () => {
+          const handled = handleAppBack();
+          if (handled) {
+            try { history.pushState({ ea: 1 }, ''); } catch (e) {}
+          }
+        });
+      }
     } catch (e) {}
   },
 
