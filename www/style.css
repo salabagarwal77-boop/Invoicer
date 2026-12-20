@@ -399,3 +399,132 @@ body {
   border-top: 1px solid var(--border);
   box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.05);
 }
+
+
+/* =========================================================
+   EasyAccounting v34 — Noticeable Modern Blue & White UI
+   ========================================================= */
+:root {
+  --blue: #1d4ed8 !important;
+  --blue-dark: #1e3a8a !important;
+  --bg: #eef2f7 !important;
+  --card: #ffffff !important;
+  --text: #0f172a !important;
+  --muted: #64748b !important;
+  --border: #dbe3ee !important;
+}
+
+body {
+  background: #eef2f7 !important;
+  color: #0f172a !important;
+  padding-bottom: 92px !important;
+}
+
+/* Deep Royal Blue App Header with crisp white text */
+.hdr {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important;
+  color: #ffffff !important;
+  border-bottom: none !important;
+  padding: 14px 16px !important;
+  box-shadow: 0 4px 16px rgba(29, 78, 216, 0.28) !important;
+}
+.hdr * {
+  color: #ffffff !important;
+}
+.hdr .ico-btn, .hdr button {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 10px !important;
+  padding: 6px 9px !important;
+}
+
+/* Blue Side Drawer Polish */
+.drw-head {
+  background: linear-gradient(160deg, #1d4ed8 0%, #0f172a 100%) !important;
+  padding: 20px 16px !important;
+}
+.drw-pill {
+  background: rgba(255, 255, 255, 0.2) !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  color: #fff !important;
+  border-radius: 999px !important;
+  padding: 4px 12px !important;
+  font-weight: 700 !important;
+}
+
+/* Prominent White Cards on Soft Cool Background */
+.card, .stat-card, .party-card, .item-card {
+  background: #ffffff !important;
+  border-radius: 16px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+  padding: 14px !important;
+}
+.card-lbl {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  color: #64748b !important;
+}
+.card-val {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  margin-top: 4px !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Crisp List Rows */
+.row-item {
+  background: #ffffff !important;
+  border-radius: 14px !important;
+  margin: 0 0 8px 0 !important;
+  padding: 13px 14px !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* Tabs & Pill Buttons */
+.btn-pill-blue {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border: 1px solid #bfdbfe !important;
+  border-radius: 999px !important;
+  padding: 7px 14px !important;
+  font-weight: 700 !important;
+}
+.btn-full, .btn-primary {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border-radius: 13px !important;
+  min-height: 48px !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.30) !important;
+}
+
+/* Floating-feel Bottom Navigation Bar */
+.bnav, .bottom-nav {
+  background: #ffffff !important;
+  border-top: 1px solid #dbe3ee !important;
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.08) !important;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom)) !important;
+}
+.bnav button.active, .bottom-nav .active {
+  color: #1d4ed8 !important;
+  font-weight: 800 !important;
+}
+
+/* Crisp Inputs */
+.inp, select.inp, textarea.inp {
+  background: #f8fafc !important;
+  border: 1.5px solid #cbd5e1 !important;
+  border-radius: 12px !important;
+  min-height: 45px !important;
+  font-size: 14px !important;
+}
+.inp:focus, select.inp:focus, textarea.inp:focus {
+  background: #ffffff !important;
+  border-color: #1d4ed8 !important;
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14) !important;
+}
