@@ -1199,7 +1199,7 @@ UI.renderPartyDetails = function(pid, q = '') {
           </div>
         </div>
         <div class="pd-hdr-right">
-          <button class="pd-icon-btn" title="Edit Party" onclick="UI.closePartyDetails(); Inventory.openPartyForm(${pid})">&#9998;</button>
+          <button class="pd-icon-btn" title="Edit Party" onclick="UI.closePartyDetails(); Inventory.openPartyForm(false, ${pid})">&#9998;</button>
           <button class="pd-icon-btn" title="Statement" onclick="UI.closePartyDetails(); Reports.open('partystmt'); setTimeout(()=>{ if($('psPartySel')) { $('psPartySel').value='${pid}'; Reports.buildPartyStmt(); } }, 120);">&#8942;</button>
         </div>
       </div>
@@ -1294,18 +1294,18 @@ UI.openPartyMoreSheet = function(pid) {
 
 UI.partyQuickTxn = function(pid, type) {
   UI.closePartyDetails();
-  if (typeof Vouchers.openForm === 'function') {
-    Vouchers.openForm(type, pid);
-    return;
-  }
-  if (type === 'Payment-In' || type === 'Payment-Out') {
-    if (typeof Vouchers.openPayment === 'function') {
-      Vouchers.openPayment(type);
+  if (type === 'Payment-In' || type === 'Payment-Out' || type === 'Expense' || type === 'OtherIncome') {
+    if (typeof Vouchers.openPayForm === 'function') {
+      Vouchers.openPayForm(type);
       setTimeout(() => {
         const sel = $('payParty');
         if (sel) { sel.value = String(pid); }
       }, 80);
+      return;
     }
+  }
+  if (typeof Vouchers.openForm === 'function') {
+    Vouchers.openForm(type, pid);
   }
 };
 
@@ -1492,9 +1492,9 @@ UI.openBankDetails = function(bankId, q = '') {
       </div>
 
       <div class="pd-bottom-bar">
-        <button class="pd-btn-blue" onclick="UI._closeFullDrawer('bankDetailsModalV37'); Vouchers.openForm('Payment-In');">+ Deposit</button>
+        <button class="pd-btn-blue" onclick="UI._closeFullDrawer('bankDetailsModalV37'); Vouchers.openPayForm('Payment-In');">+ Deposit</button>
         <button class="pd-btn-plus" onclick="UI._closeFullDrawer('bankDetailsModalV37'); if(Reports.renderCashBank) Reports.renderCashBank();">&#8644;</button>
-        <button class="pd-btn-red" onclick="UI._closeFullDrawer('bankDetailsModalV37'); Vouchers.openForm('Payment-Out');">+ Withdraw</button>
+        <button class="pd-btn-red" onclick="UI._closeFullDrawer('bankDetailsModalV37'); Vouchers.openPayForm('Payment-Out');">+ Withdraw</button>
       </div>
     </div>
   `);
