@@ -1477,7 +1477,7 @@ UI.openBankDetails = function(bankId, q = '') {
 
         <div class="pd-txn-list">
           ${txns.map(t => `
-            <div class="pd-txn-card" onclick="UI._closeFullDrawer('bankDetailsModalV37'); if(Vouchers.openBankTxnEditor) Vouchers.openBankTxnEditor(${t.id});">
+            <div class="pd-txn-card" onclick="UI._closeFullDrawer('bankDetailsModalV37'); if(typeof Vouchers.editAnyTxn==='function') Vouchers.editAnyTxn(${t.id});">
               <div class="pd-txn-top">
                 <b>${t.type} ${t.partyName ? '&bull; ' + t.partyName : ''}</b>
                 <span class="pd-txn-meta">${DB.fmtDate(t.date)}</span>
@@ -1513,7 +1513,7 @@ UI.openBomDetails = function(bomId) {
           <div class="pd-title">BOM / Production</div>
         </div>
         <div class="pd-hdr-right">
-          <button class="pd-icon-btn" title="Edit BOM" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openBomForm(${b.id});">&#9998;</button>
+          <button class="pd-icon-btn" title="Edit BOM" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openBomForm(${b.fgId || b.id}, '${(b.variant || b.fgVariant || '').replace(/'/g, '')}');">&#9998;</button>
         </div>
       </div>
       <div class="pd-body">
@@ -1530,7 +1530,7 @@ UI.openBomDetails = function(bomId) {
         </div>
       </div>
       <div class="pd-bottom-bar">
-        <button class="pd-btn-blue" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openBomForm(${b.id});">Edit BOM</button>
+        <button class="pd-btn-blue" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openBomForm(${b.fgId || b.id}, '${(b.variant || b.fgVariant || '').replace(/'/g, '')}');">Edit BOM</button>
         <button class="pd-btn-red" onclick="UI._closeFullDrawer('bomDetailsModalV37'); Manufacturing.openProduceModal(${b.id});">+ Produce</button>
       </div>
     </div>
